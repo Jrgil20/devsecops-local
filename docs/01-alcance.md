@@ -1,0 +1,43 @@
+# Alcance del MVP: DevSecOps Local (nombre provisional)
+
+## Incluido (IN)
+
+- Ingreso de un caso desde la web UI: ruta de repositorio local, patch o par de refs, y hasta 4 imágenes.
+- Revisión del diff con hallazgos por archivo y línea, severidad, explicación y sugerencia accionable.
+- Verificación de reglas de arquitectura contra ADRs y reglas de capas.
+- Ejecución de linters y pruebas permitidas dentro de un sandbox y anexo de resultados al reporte.
+- Consulta de CVEs locales para las dependencias modificadas.
+- Interpretación de diagramas de arquitectura y contraste con el código y los ADRs.
+- Interpretación de capturas de UI o consola y correlación con archivos del repositorio.
+- RAG sobre guías de estilo, ADRs, normas OWASP internas y documentación de APIs, con citas.
+- Reporte consolidado con severidad y confianza; exportación en Markdown y JSON; creación de issues locales.
+- Hardening: detección de secretos, defensa ante prompt injection, whitelist de comandos, sandbox sin red, auditoría y minimización de salida.
+- Dashboard web local con progreso de la revisión y traza de herramientas.
+
+## Excluido (OUT)
+
+| Capacidad | Motivo |
+|---|---|
+| Integración con GitHub o GitLab (API, App, webhooks) | El caso de uso exige operación offline y el MVP trabaja con repositorios y diffs locales; evita credenciales y dependencia de red. |
+| Auto-fix y auto-commit | Requiere garantías de corrección y permisos de escritura que exceden el MVP; el asistente propone, no aplica cambios. |
+| Autenticación y multiusuario | El demo corre con un operador único en la red local; no hay RBAC ni sesiones. |
+| Despliegue productivo, alta disponibilidad y SLA | Es un integrador académico verificable en vivo, no un servicio en producción. |
+| Fine-tuning del VLM | Se usa un VLM preentrenado; el ajuste LoRA se reserva al LLM de revisión. |
+| Indexación de monorepos completos | El corpus y el repositorio de demo se acotan para sostener latencia y precisión. |
+| Ejecución de comandos arbitrarios | Prohibido por diseño; solo corre la whitelist aprobada. |
+| Chat libre generalista | El producto es un flujo de revisión con entradas y salidas definidas, no un asistente conversacional abierto. |
+| Revisión de lenguajes distintos de TypeScript/JavaScript | Supuesto del MVP para acotar reglas, linters y set de evaluación. |
+| Edición automática de diagramas | El asistente señala inconsistencias; no modifica archivos draw.io ni pizarras. |
+
+## Ideas futuras
+
+- Integración con una GitHub App self-hosted o con GitLab local.
+- Revisión multi-lenguaje con reglas y linters por ecosistema.
+- Detección de drift de arquitectura sobre el historial completo, no solo el diff.
+- Aprendizaje del feedback del revisor mediante ejemplos dinámicos (few-shot).
+- Panel de métricas de calidad de revisión por equipo.
+- Exportación a SARIF para integrarse en un CI local.
+
+## Criterio de corte
+
+Una capacidad entra al MVP solo si cumple las tres condiciones: (1) demuestra al menos uno de los seis pilares en la demo en vivo, (2) puede verificarse con el set dorado o la suite adversarial, y (3) no exige red externa ni credenciales de terceros. Lo que no cumpla las tres queda en OUT o en ideas futuras.
