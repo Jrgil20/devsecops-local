@@ -13,6 +13,7 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [Plan de trabajo](./docs/06-plan-de-trabajo.md)
 - [Seguridad del asistente](./docs/07-seguridad.md)
 - [Estado de implementación](./docs/08-estado-implementacion.md)
+- [Hoja de ruta: núcleo, PoC y Spark](./docs/09-roadmap-nucleo-poc-spark.md)
 - [Decisiones del proyecto](./docs/decisions.md)
 - [Requisitos del curso](./docs/requirements.md)
 - [Base de seguridad](./security/README.md) — allowlist, patrones de secretos, payloads y auditoría
@@ -25,8 +26,9 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [x] Bases de seguridad (threat model, allowlist, patrones de secretos, auditoría)
 - [x] Repositorio propio y esqueleto del monorepo
 - [x] Seis vertientes con adaptadores, tests y mediciones en el Spark
-- [ ] Orquestador, UI y demo end-to-end sobre el DGX Spark
+- [ ] UI y demo end-to-end sobre el DGX Spark
+- [ ] PoC HardwareGuard AI (alcance reducido, después del núcleo) — ver hoja de ruta
 
 ## Relacionado
 
-- Propuesta pausada: [`../proyecto-hardwareguard/`](../proyecto-hardwareguard/) — HardwareGuard AI (solo documentación; no implementar).
+- PoC planificado: [`../proyecto-hardwareguard/`](../proyecto-hardwareguard/) — HardwareGuard AI (solo documentación hasta que el núcleo esté encaminado).
