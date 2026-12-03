@@ -13,9 +13,10 @@ Registro de lo construido al 2026-12-03. Es una foto del código y de las medici
 | 04 · RAG | `packages/rag` + `packages/infrastructure/src/embeddings` | 21 + 7 | Chunking, índice híbrido, citas y bge-m3 |
 | 05 · LoRA | `training/` | 19 (Python) | Validador, split por prompt y receta 1.5B |
 | 06 · Seguridad | `packages/core/src/security` | 59 | Secretos, inyección y cadena de auditoría |
-| 07 · Mermaid | `packages/core/src/diagram` | En curso | Parser determinista y validación de capas |
+| 07 · Mermaid | `packages/core/src/diagram` | 37 | Parser determinista, 6 fixtures y validación de capas |
+| Orquestador | `packages/core/src/application/orchestrator` | En curso | Une secretos, RAG, prompt hardening, LLM y auditoría |
 
-**Total TypeScript: 167 tests. Python: 19 tests.** `pnpm test` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
+**Total TypeScript: 204 tests. Python: 19 tests.** `pnpm test` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
 
 ## Mapa de paquetes
 
@@ -50,7 +51,7 @@ proyecto/
 | 04 · RAG | Chunking por encabezados con ids estables; BM25 + coseno fusionados; citas `[DOC: id · sección]`; `LlamaServerEmbeddingAdapter` para bge-m3 y mock. |
 | 05 · LoRA | Validador ChatML con revisión JSON y severidades; split 80/20 por prompt con seed 42; receta Qwen2.5-Coder-1.5B con LoRA r=16/alpha=32 y `max_time_minutes=15`. |
 | 06 · Seguridad | `SecretScanner` con 10 patrones + entropía; `InjectionGuard` con delimitadores, stripping de tokens y detección de 15 payloads; `AuditChain` SHA-256 con `prevHash` y verificación. |
-| 07 · Mermaid | Parser de `flowchart`/`graph`, formas de nodo, estilos de flecha, subgrafos y validación de capas. Tests y fixtures en curso. |
+| 07 · Mermaid | Parser de `flowchart`/`graph`, formas de nodo, estilos de flecha, subgrafos y validación de capas; 6 fixtures con fuente citada. |
 
 ## Mediciones en el Spark
 
@@ -101,8 +102,7 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 
 | Pendiente | Estado |
 |---|---|
-| Parser Mermaid y fixtures | En curso (subagente) |
-| Orquestador que una las vertientes | No iniciado |
+| Orquestador que una las vertientes | En curso (subagente) |
 | UI web (F-07) | No iniciada |
 | Corpus de 15 documentos | Semilla de 3 documentos usada en el smoke |
 | Dataset LoRA (5–10 reales + 150–300 sintéticas) | No generado |
