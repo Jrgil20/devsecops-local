@@ -146,3 +146,16 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 - El 7B base sigue el JSON pero inventa categorías, no detecta la violación de capas y no cita evidencia; el LoRA y el few-shot deben corregir precisión y citas.
 - El orquestador está probado con fakes, con el 1.5B y con el 7B; falta la UI y la evaluación contra el set dorado.
 - La suite adversarial completa (45 casos) se ejecuta cuando la UI y el orquestador estén conectados de punta a punta.
+
+## Cierre de sesión 2026-12-03
+
+| Elemento | Resultado |
+|---|---|
+| Commit de código | `b5dc777` — `feat(project): close hardening gaps before the E2E orchestrator` |
+| Grietas cerradas | Allowlist exacta + semgrep local; `FileAuditLog` JSONL; embeddings y snapshot en `HybridIndex`; SSE/TTFT/JSON Schema; saneamiento EXIF/texto del VLM; documentación alineada |
+| Tests TypeScript | 259/259 en 21 archivos |
+| Tests Python | 19/19 en `training/tests`; 24/24 sumando `corpus/tests` |
+| Verificación | `pnpm -r build`, `pnpm typecheck`, `pnpm test` y `python3 -m unittest discover -s training/tests` en verde |
+| Memoria | Registrado en Engram, proyecto `ia_aplicada` |
+
+El orquestador E2E y la UI web siguen fuera de alcance de esta sesión; el siguiente paso es conectarlos sobre estas bases ya verificadas.

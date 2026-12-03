@@ -34,6 +34,8 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-28 | Diagramas: Mermaid (texto) como formato primario con parser determinista; imágenes (draw.io, pizarra, captura) por VLM; cámara solo como prueba opcional. | Confirmada | Pedido del usuario, 2026-12-03. |
 | D-29 | El adaptador de ECC no sirve como revisor: no produce el JSON de hallazgos. El orquestador falla cerrado con `parse` y el LoRA de reseñas es obligatorio para el formato. | Confirmada | Smoke E2E del 2026-12-03 con 155 chunks y el 1.5B de ECC. |
 | D-30 | El 7B base sigue el JSON pero no aplica la regla de capas, produce falsos positivos y no cita evidencia; el LoRA y el few-shot del corpus son obligatorios para precisión y citas. | Confirmada | E2E del 2026-12-03: 1 verdadero positivo, 3 falsos positivos, 0 citas. |
+| D-31 | Índice de recuperación del MVP: `HybridIndex` (BM25 + coseno bge-m3) con snapshot JSON determinista y deduplicación por `chunk.id`; `sqlite-vec` queda como alternativa futura para evitar bindings nativos en ARM64/GB10. | Confirmada | Cierre de grietas 2026-12-03; RF-009/RNF-004; `docs/05-stack-sugerido.md`. |
+| D-32 | Allowlist de comandos con coincidencia exacta por defecto y `extra_args: relative-paths` solo para `git diff`; reglas locales de semgrep para TypeScript/JavaScript. | Confirmada | Cierre de grietas 2026-12-03; RF-017/RNF-006; `security/allowlist.json` y `security/semgrep.yml`. |
 
 ## Preguntas abiertas
 
