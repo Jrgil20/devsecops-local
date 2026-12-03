@@ -298,7 +298,10 @@ describe("LlamaServerInferenceAdapter", () => {
       throw new Error("expected one recorded request");
     }
     const body: unknown = JSON.parse(request.body);
-    expect(body).toMatchObject({ stream: true });
+    expect(body).toMatchObject({
+      stream: true,
+      stream_options: { include_usage: true },
+    });
   });
 
   it("aborts a stalled SSE stream and reports a timeout", async () => {
@@ -372,5 +375,33 @@ describe("LlamaServerInferenceAdapter", () => {
         },
       },
     });
+  });
+
+  it("falls back to safe sampling defaults for invalid values", async () => {
+    const server = await createServer((_request, response) => {
+      jsonResponse(response, 200, {
+        choices: [{ message: { content: "ok" } }],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      });
+    });
+    const adapter = new LlamaServerInferenceAdapter({
+      baseUrl: server.baseUrl,
+      model: "m",
+    });
+
+    const result = await adapter.complete({
+      system: "s",
+      user: "u",
+      maxTokens: -1,
+      temperature: Number.NaN,
+    });
+
+    expect(result.ok).toBe(true);
+    const request = server.requests[0];
+    if (request === undefined) {
+      throw new Error("expected one recorded request");
+    }
+    const body: unknown = JSON.parse(request.body);
+    expect(body).toMatchObject({ max_tokens: 2048, temperature: 0.2 });
   });
 });

@@ -227,10 +227,21 @@ export class HybridIndex implements IRetrievalIndex {
     }
 
     const chunks: HybridIndexChunk[] = [];
+    let embeddingDimension: number | undefined;
     for (const rawChunk of rawChunks) {
       const chunk = parseSnapshotChunk(rawChunk);
       if (chunk === undefined) {
         return failSnapshot("The retrieval snapshot contains an invalid chunk.");
+      }
+      if (isEmbeddedChunk(chunk)) {
+        if (chunk.embedding.length === 0) {
+          return failSnapshot("The retrieval snapshot contains an empty embedding.");
+        }
+        if (embeddingDimension === undefined) {
+          embeddingDimension = chunk.embedding.length;
+        } else if (embeddingDimension !== chunk.embedding.length) {
+          return failSnapshot("The retrieval snapshot contains inconsistent embedding dimensions.");
+        }
       }
       chunks.push(chunk);
     }
@@ -344,13 +355,13 @@ export class HybridIndex implements IRetrievalIndex {
   }
 
   #documentHashes(): Readonly<Record<string, string>> {
-    const grouped = new Map<string, MarkdownChunk[]>();
+    const grouped = new Map<string, IndexedEntry[]>();
     for (const entry of this.#entries) {
       const chunks = grouped.get(entry.chunk.document);
       if (chunks === undefined) {
-        grouped.set(entry.chunk.document, [entry.chunk]);
+        grouped.set(entry.chunk.document, [entry]);
       } else {
-        chunks.push(entry.chunk);
+        chunks.push(entry);
       }
     }
 
@@ -360,8 +371,13 @@ export class HybridIndex implements IRetrievalIndex {
       const body =
         JSON.stringify(
           [...chunks]
-            .sort((left, right) => left.id.localeCompare(right.id))
-            .map((chunk) => [chunk.id, chunk.section, chunk.text]),
+            .sort((left, right) => left.chunk.id.localeCompare(right.chunk.id))
+            .map((entry) => [
+              entry.chunk.id,
+              entry.chunk.section,
+              entry.chunk.text,
+              entry.embedding,
+            ]),
         ) ?? "[]";
       hashes[document] = `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
     }
@@ -436,6 +452,9 @@ function parseSnapshotChunk(value: unknown): HybridIndexChunk | undefined {
       return undefined;
     }
     embedding.push(item);
+  }
+  if (embedding.length === 0) {
+    return undefined;
   }
 
   return { ...chunk, embedding };

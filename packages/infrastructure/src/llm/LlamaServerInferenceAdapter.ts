@@ -42,6 +42,7 @@ interface ChatCompletionPayload {
   readonly max_tokens: number;
   readonly temperature: number;
   readonly stream: boolean;
+  readonly stream_options?: { readonly include_usage: boolean };
   readonly response_format?: JsonSchemaResponseFormat;
 }
 
@@ -284,15 +285,18 @@ export class LlamaServerInferenceAdapter implements IInferenceEngine {
   }
 
   #payload(request: InferenceRequest): ChatCompletionPayload {
+    const streaming = request.onToken !== undefined;
+
     return {
       model: this.#model,
       messages: [
         { role: "system", content: request.system },
         { role: "user", content: request.user },
       ],
-      max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
-      temperature: request.temperature ?? DEFAULT_TEMPERATURE,
-      stream: request.onToken !== undefined,
+      max_tokens: normalizePositiveInteger(request.maxTokens, DEFAULT_MAX_TOKENS),
+      temperature: normalizeTemperature(request.temperature),
+      stream: streaming,
+      ...(streaming ? { stream_options: { include_usage: true } } : {}),
       ...(request.jsonSchema === undefined
         ? {}
         : {
@@ -323,6 +327,20 @@ async function cancelReader(reader: ReadableStreamDefaultReader<Uint8Array>): Pr
 
 function estimateTokens(characters: number): number {
   return Math.ceil(characters / 4);
+}
+
+function normalizePositiveInteger(value: number | undefined, fallback: number): number {
+  if (value === undefined || !Number.isFinite(value) || value <= 0) {
+    return fallback;
+  }
+  return Math.trunc(value);
+}
+
+function normalizeTemperature(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value) || value < 0) {
+    return DEFAULT_TEMPERATURE;
+  }
+  return value;
 }
 
 function extractSseData(event: string): string | undefined {

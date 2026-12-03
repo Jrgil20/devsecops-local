@@ -12,8 +12,9 @@ const REMOVED_PNG_CHUNKS: ReadonlySet<string> = new Set(["eXIf", "tEXt", "zTXt",
  *
  * - Accepts only `image/png`, `image/jpeg` and `image/webp`.
  * - Checks the decoded size budget and the real magic bytes.
- * - JPEG: drops APP1 (EXIF/XMP) and COM segments.
+ * - JPEG: drops every APPn (EXIF/XMP/IPTC/Adobe) and COM segment.
  * - PNG: drops eXIf, tEXt, zTXt and iTXt chunks.
+ * - WebP: drops EXIF and XMP chunks and rewrites the RIFF size.
  */
 export function sanitizeImageBase64(
   base64: string,
@@ -71,7 +72,11 @@ export function sanitizeImageBase64(
       if (!hasWebpMagic(bytes)) {
         return invalidImage("The declared image/webp type does not match the image magic bytes.");
       }
-      return ok(bytes.toString("base64"));
+      const sanitized = sanitizeWebp(bytes);
+      if (!sanitized.ok) {
+        return sanitized;
+      }
+      return ok(sanitized.value.toString("base64"));
     }
     default:
       return invalidImage("Unsupported image type; use image/png, image/jpeg or image/webp.");
@@ -164,8 +169,9 @@ function sanitizeJpeg(bytes: Buffer): Result<Buffer, VisionError> {
     }
     const segmentEnd = offset + length;
 
-    // APP1 carries EXIF/XMP; COM carries free-form comments. Drop both.
-    if (marker !== 0xe1 && marker !== 0xfe) {
+    // Keep only structural markers. Every APPn and COM is metadata and may
+    // carry arbitrary text, so the policy is a strict allowlist, not a denylist.
+    if (isKeptJpegMarker(marker)) {
       output.push(bytes.subarray(markerStart, segmentEnd));
     }
     offset = segmentEnd;
@@ -206,6 +212,75 @@ function sanitizeJpeg(bytes: Buffer): Result<Buffer, VisionError> {
   }
 
   return ok(Buffer.concat(output));
+}
+
+function isKeptJpegMarker(marker: number): boolean {
+  // TEM, RSTn, SOI/EOI, SOS, DQT, DNL, DRI, DHP, EXP.
+  if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+    return true;
+  }
+  if (marker === 0xda || marker === 0xdb || (marker >= 0xdc && marker <= 0xdf)) {
+    return true;
+  }
+  // SOF0-SOF15, DHT and DAC; 0xC8 (JPG) is reserved and not kept.
+  return marker >= 0xc0 && marker <= 0xcf && marker !== 0xc8;
+}
+
+function sanitizeWebp(bytes: Buffer): Result<Buffer, VisionError> {
+  if (bytes.length < 12) {
+    return invalidImage("The WebP payload is truncated.");
+  }
+
+  const riffSize = bytes.readUInt32LE(4);
+  const riffEnd = 8 + riffSize;
+  if (riffEnd < 12 || riffEnd > bytes.length) {
+    return invalidImage("The WebP payload has an invalid RIFF size.");
+  }
+
+  const chunks: Buffer[] = [];
+  let offset = 12;
+  let hasImageChunk = false;
+
+  while (offset + 8 <= riffEnd) {
+    const type = bytes.toString("ascii", offset, offset + 4);
+    const size = bytes.readUInt32LE(offset + 4);
+    const paddedSize = size + (size % 2);
+    const total = 8 + paddedSize;
+
+    if (offset + total > riffEnd) {
+      return invalidImage("The WebP payload is truncated.");
+    }
+
+    if (type !== "EXIF" && type !== "XMP ") {
+      chunks.push(bytes.subarray(offset, offset + total));
+      if (
+        type === "VP8 " ||
+        type === "VP8L" ||
+        type === "VP8X" ||
+        type === "ANIM" ||
+        type === "ANMF"
+      ) {
+        hasImageChunk = true;
+      }
+    }
+
+    offset += total;
+  }
+
+  if (offset !== riffEnd) {
+    return invalidImage("The WebP payload has a truncated chunk.");
+  }
+  if (!hasImageChunk) {
+    return invalidImage("The WebP payload has no image chunk after sanitization.");
+  }
+
+  const body = Buffer.concat(chunks);
+  const output = Buffer.alloc(12 + body.length);
+  output.write("RIFF", 0, "ascii");
+  output.writeUInt32LE(4 + body.length, 4);
+  output.write("WEBP", 8, "ascii");
+  body.copy(output, 12);
+  return ok(output);
 }
 
 function hasPngMagic(bytes: Buffer): boolean {

@@ -78,7 +78,8 @@ export type OrchestratorError =
       readonly message: string;
       readonly error: InferenceError;
     }
-  | { readonly kind: "parse"; readonly message: string };
+  | { readonly kind: "parse"; readonly message: string }
+  | { readonly kind: "audit"; readonly message: string };
 
 interface ValidFinding {
   readonly severity: Severity;
@@ -115,12 +116,15 @@ export class ReviewOrchestrator {
     const auditArgs: Record<string, unknown> = { topK, maxDiffChars };
 
     if (reviewCase.diff.trim().length === 0) {
-      await this.#record(
+      const recorded = await this.#record(
         reviewCase.id,
         { ...auditArgs, reason: "empty_diff" },
         "error",
         "deny",
       );
+      if (!recorded) {
+        return fail(auditFailure());
+      }
       return fail({
         kind: "empty_diff",
         message: "the review case diff is empty",
@@ -166,12 +170,15 @@ export class ReviewOrchestrator {
 
     const completed = await this.#deps.inference.complete(request);
     if (!completed.ok) {
-      await this.#record(
+      const recorded = await this.#record(
         reviewCase.id,
         { ...auditArgs, reason: "inference", inferenceError: completed.error.kind },
         "error",
         "deny",
       );
+      if (!recorded) {
+        return fail(auditFailure());
+      }
       return fail({
         kind: "inference",
         message: `inference failed: ${completed.error.message}`,
@@ -181,12 +188,15 @@ export class ReviewOrchestrator {
 
     const parsed = parseFindings(completed.value.text, chunks);
     if (!parsed.ok) {
-      await this.#record(
+      const recorded = await this.#record(
         reviewCase.id,
         { ...auditArgs, reason: "parse" },
         "error",
         "deny",
       );
+      if (!recorded) {
+        return fail(auditFailure());
+      }
       return fail({ kind: "parse", message: parsed.error });
     }
 
@@ -200,12 +210,15 @@ export class ReviewOrchestrator {
       generatedAt: new Date().toISOString(),
     };
 
-    await this.#record(
+    const recorded = await this.#record(
       reviewCase.id,
       { ...auditArgs, findings: findings.length },
       "ok",
       "allow",
     );
+    if (!recorded) {
+      return fail(auditFailure());
+    }
 
     return ok(report);
   }
@@ -215,15 +228,27 @@ export class ReviewOrchestrator {
     argsRedacted: Readonly<Record<string, unknown>>,
     result: AuditEntryInput["result"],
     decision: AuditEntryInput["decision"],
-  ): Promise<void> {
-    await this.#deps.audit.append({
-      caseId,
-      tool: ORCHESTRATOR_TOOL,
-      argsRedacted,
-      result,
-      decision,
-    });
+  ): Promise<boolean> {
+    try {
+      await this.#deps.audit.append({
+        caseId,
+        tool: ORCHESTRATOR_TOOL,
+        argsRedacted,
+        result,
+        decision,
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }
+}
+
+function auditFailure(): OrchestratorError {
+  return {
+    kind: "audit",
+    message: "the audit log rejected the review entry",
+  };
 }
 
 function buildUserPrompt(

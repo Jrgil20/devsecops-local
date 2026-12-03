@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { ReviewOrchestrator } from "../../src/application/orchestrator/ReviewOrchestrator.js";
 import type {
+  IAuditLog,
   InferenceCompletion,
   InferenceError,
   InferenceRequest,
@@ -377,5 +378,28 @@ describe("ReviewOrchestrator", () => {
     expect(entry.argsRedacted["findings"]).toBe(0);
     expect(JSON.stringify(entry.argsRedacted)).not.toContain("+const x = 1;");
     expect(await audit.verify()).toBe(true);
+  });
+
+  it("returns a typed audit error instead of rejecting when the audit append fails", async () => {
+    const failingAudit: IAuditLog = {
+      append: async () => {
+        throw new Error("disk full");
+      },
+      verify: async () => false,
+    };
+    const orchestrator = new ReviewOrchestrator({
+      inference: new FakeInference(completion(emptyReport())),
+      retrieval: new FakeRetrieval(ok([])),
+      secrets: scanner,
+      injection: guard,
+      audit: failingAudit,
+    });
+
+    const result = await orchestrator.review(makeCase("+const x = 1;"));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.kind).toBe("audit");
+    }
   });
 });

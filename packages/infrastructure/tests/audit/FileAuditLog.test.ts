@@ -85,6 +85,53 @@ describe("FileAuditLog", () => {
     expect(await log.verify()).toBe(true);
   });
 
+  it("keeps one chain when two live instances append interleaved", async () => {
+    const filePath = await temporaryLogPath();
+    const first = new FileAuditLog({ filePath, now: fixedClock });
+    const second = new FileAuditLog({ filePath, now: fixedClock });
+
+    const firstEntry = await first.append(input());
+    const secondEntry = await second.append(input({ tool: "repo.read" }));
+    const thirdEntry = await first.append(input({ tool: "cve.lookup" }));
+    const fourthEntry = await second.append(input({ tool: "report.create" }));
+
+    expect(thirdEntry.seq).toBe(3);
+    expect(thirdEntry.prevHash).toBe(secondEntry.hash);
+    expect(fourthEntry.seq).toBe(4);
+    expect(fourthEntry.prevHash).toBe(thirdEntry.hash);
+    expect(firstEntry.seq).toBe(1);
+    expect(await first.verify()).toBe(true);
+    expect(await second.verify()).toBe(true);
+  });
+
+  it("serializes concurrent appends from two live instances", async () => {
+    const filePath = await temporaryLogPath();
+    const first = new FileAuditLog({ filePath, now: fixedClock });
+    const second = new FileAuditLog({ filePath, now: fixedClock });
+
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        (index % 2 === 0 ? first : second).append(input({ caseId: `case-${index}` })),
+      ),
+    );
+
+    expect(await first.verify()).toBe(true);
+    const lines = (await readFile(filePath, "utf8")).trimEnd().split("\n");
+    expect(lines).toHaveLength(10);
+
+    const entries = lines.map((line) => JSON.parse(line) as {
+      readonly seq: number;
+      readonly prev_hash: string;
+      readonly hash: string;
+    });
+    expect(entries.map((entry) => entry.seq)).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ]);
+    for (let index = 1; index < entries.length; index += 1) {
+      expect(entries[index]?.prev_hash).toBe(entries[index - 1]?.hash);
+    }
+  });
+
   it("detects tampering when one character of the JSONL file changes", async () => {
     const filePath = await temporaryLogPath();
     const log = new FileAuditLog({ filePath, now: fixedClock });

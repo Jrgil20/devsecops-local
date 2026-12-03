@@ -243,6 +243,82 @@ describe("HybridIndex", () => {
     expect(new Set(snapshot.chunks.map((chunk) => chunk.id)).size).toBe(chunks.length);
   });
 
+  it("rejects a snapshot whose embeddings were swapped", () => {
+    const index = new HybridIndex([
+      {
+        id: "doc#a#0",
+        document: "doc",
+        section: "A",
+        text: "cache invalidation",
+        embedding: [1, 0, 0],
+      },
+      {
+        id: "doc#b#0",
+        document: "doc",
+        section: "B",
+        text: "retry backoff",
+        embedding: [0, 1, 0],
+      },
+    ]);
+    const snapshot = index.toSnapshot();
+    const first = snapshot.chunks[0];
+    const second = snapshot.chunks[1];
+    if (first === undefined || second === undefined) {
+      throw new Error("expected two snapshot chunks");
+    }
+    const tampered = {
+      ...snapshot,
+      chunks: [
+        { ...first, embedding: second.embedding },
+        { ...second, embedding: first.embedding },
+      ],
+    };
+
+    const restored = HybridIndex.fromSnapshot(tampered);
+
+    expect(restored.ok).toBe(false);
+    if (!restored.ok) {
+      expect(restored.error.kind).toBe("store");
+    }
+  });
+
+  it("rejects empty or inconsistent snapshot embeddings", () => {
+    const index = new HybridIndex([
+      {
+        id: "doc#a#0",
+        document: "doc",
+        section: "A",
+        text: "cache invalidation",
+        embedding: [1, 0, 0],
+      },
+      {
+        id: "doc#b#0",
+        document: "doc",
+        section: "B",
+        text: "retry backoff",
+        embedding: [0, 1, 0],
+      },
+    ]);
+    const snapshot = index.toSnapshot();
+    const first = snapshot.chunks[0];
+    const rest = snapshot.chunks.slice(1);
+    if (first === undefined) {
+      throw new Error("expected a first snapshot chunk");
+    }
+
+    const empty = HybridIndex.fromSnapshot({
+      ...snapshot,
+      chunks: [{ ...first, embedding: [] }, ...rest],
+    });
+    const inconsistent = HybridIndex.fromSnapshot({
+      ...snapshot,
+      chunks: [{ ...first, embedding: [1] }, ...rest],
+    });
+
+    expect(empty.ok).toBe(false);
+    expect(inconsistent.ok).toBe(false);
+  });
+
   it("rejects a snapshot whose document hashes do not match its chunks", () => {
     const index = new HybridIndex(chunks);
     const snapshot = index.toSnapshot();

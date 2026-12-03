@@ -1,4 +1,5 @@
-import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { appendFile, mkdir, open, readFile, rm, stat } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import {
@@ -55,25 +56,29 @@ const AUDIT_LINE_KEYS: ReadonlySet<string> = new Set([
 const AUDIT_RESULTS: ReadonlySet<string> = new Set(["ok", "blocked", "error", "timeout"]);
 const AUDIT_DECISIONS: ReadonlySet<string> = new Set(["allow", "deny"]);
 
+const LOCK_RETRY_MS = 10;
+const LOCK_TIMEOUT_MS = 5_000;
+const STALE_LOCK_MS = 120_000;
+
 /**
  * Append-only JSONL audit log that persists and verifies the SHA-256 chain
  * defined in `security/audit-policy.md`.
  *
- * The file is loaded lazily on the first append or verification. Appends are
- * serialized so two concurrent calls cannot reuse the same sequence number,
- * and every write uses the same canonical payload as the in-memory AuditChain.
+ * Every read-append-write cycle runs under an exclusive per-file lock and
+ * re-reads the chain before assigning the next sequence number. Multiple
+ * instances and processes therefore share one chain instead of forking it.
+ * A failed append rejects with `FileAuditLogError` because the `IAuditLog`
+ * port has no Result channel; callers must treat that rejection as fail-closed.
  */
 export class FileAuditLog implements IAuditLog {
   readonly #filePath: string;
+  readonly #lockPath: string;
   readonly #now: () => Date;
   #queue: Promise<void> = Promise.resolve();
-  #loaded = false;
-  #loadError: FileAuditLogError | undefined;
-  #lastSeq = 0;
-  #lastHash = AUDIT_GENESIS;
 
   constructor(options: FileAuditLogOptions) {
     this.#filePath = options.filePath;
+    this.#lockPath = `${options.filePath}.lock`;
     this.#now = options.now ?? ((): Date => new Date());
   }
 
@@ -91,52 +96,140 @@ export class FileAuditLog implements IAuditLog {
 
   async verify(): Promise<boolean> {
     await this.#queue;
-    const loaded = await loadChain(this.#filePath);
-    return loaded.ok;
+
+    try {
+      await mkdir(dirname(this.#filePath), { recursive: true });
+      return await this.#withLock(async () => {
+        const loaded = await loadChain(this.#filePath);
+        return loaded.ok;
+      });
+    } catch {
+      return false;
+    }
   }
 
   async #append(input: AuditEntryInput): Promise<AuditEntry> {
-    await this.#ensureLoaded();
-
-    const entry = createAuditEntry(
-      input,
-      this.#lastSeq + 1,
-      this.#now().toISOString(),
-      this.#lastHash,
-    );
-
     await mkdir(dirname(this.#filePath), { recursive: true });
-    await appendFile(this.#filePath, `${serializeEntry(entry)}\n`, {
-      encoding: "utf8",
-      mode: 0o600,
-    });
 
-    this.#lastSeq = entry.seq;
-    this.#lastHash = entry.hash;
-    return entry;
-  }
-
-  async #ensureLoaded(): Promise<void> {
-    if (this.#loaded) {
-      if (this.#loadError !== undefined) {
-        throw this.#loadError;
+    return this.#withLock(async () => {
+      const loaded = await loadChain(this.#filePath);
+      if (!loaded.ok) {
+        throw new FileAuditLogError(loaded.code, loaded.reason);
       }
-      return;
-    }
 
-    const loaded = await loadChain(this.#filePath);
-    this.#loaded = true;
+      const last = loaded.entries[loaded.entries.length - 1];
+      const entry = createAuditEntry(
+        input,
+        (last?.seq ?? 0) + 1,
+        this.#now().toISOString(),
+        last?.hash ?? AUDIT_GENESIS,
+      );
 
-    if (!loaded.ok) {
-      const error = new FileAuditLogError(loaded.code, loaded.reason);
-      this.#loadError = error;
-      throw error;
-    }
+      await appendFile(this.#filePath, `${serializeEntry(entry)}\n`, {
+        encoding: "utf8",
+        mode: 0o600,
+      });
 
-    const last = loaded.entries[loaded.entries.length - 1];
-    this.#lastSeq = last?.seq ?? 0;
-    this.#lastHash = last?.hash ?? AUDIT_GENESIS;
+      return entry;
+    });
   }
+
+  async #withLock<T>(action: () => Promise<T>): Promise<T> {
+    const handle = await acquireLock(this.#lockPath);
+    try {
+      return await action();
+    } finally {
+      await releaseLock(handle, this.#lockPath);
+    }
+  }
+}
+
+async function acquireLock(lockPath: string): Promise<FileHandle> {
+  const deadline = Date.now() + LOCK_TIMEOUT_MS;
+
+  for (;;) {
+    try {
+      const handle = await open(lockPath, "wx", 0o600);
+      try {
+        await handle.writeFile(`${process.pid}\n`, "utf8");
+        return handle;
+      } catch {
+        await releaseLock(handle, lockPath);
+        throw new FileAuditLogError("io", "cannot write the audit log lock");
+      }
+    } catch (error) {
+      if (error instanceof FileAuditLogError) {
+        throw error;
+      }
+      if (!isNodeErrorCode(error, "EEXIST")) {
+        throw new FileAuditLogError("io", "cannot create the audit log lock");
+      }
+
+      if (await isStaleLock(lockPath)) {
+        await rm(lockPath, { force: true });
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        throw new FileAuditLogError("io", "timed out waiting for the audit log lock");
+      }
+      await delay(LOCK_RETRY_MS);
+    }
+  }
+}
+
+async function releaseLock(handle: FileHandle, lockPath: string): Promise<void> {
+  try {
+    await handle.close();
+  } catch {
+    // The handle may already be closed; the lock file still must be removed.
+  }
+  try {
+    await rm(lockPath, { force: true });
+  } catch {
+    // A missing lock file is already released.
+  }
+}
+
+async function isStaleLock(lockPath: string): Promise<boolean> {
+  let owner: number | undefined;
+  try {
+    const content = await readFile(lockPath, "utf8");
+    const parsed = Number.parseInt(content.trim(), 10);
+    if (Number.isInteger(parsed) && parsed > 0) {
+      owner = parsed;
+    }
+  } catch (error) {
+    return isNodeErrorCode(error, "ENOENT");
+  }
+
+  if (owner !== undefined) {
+    if (owner === process.pid) {
+      return false;
+    }
+    return !isProcessAlive(owner);
+  }
+
+  try {
+    const info = await stat(lockPath);
+    return Date.now() - info.mtimeMs > STALE_LOCK_MS;
+  } catch (error) {
+    return isNodeErrorCode(error, "ENOENT");
+  }
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return !isNodeErrorCode(error, "ESRCH");
+  }
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 }
 
 function serializeEntry(entry: AuditEntry): string {
