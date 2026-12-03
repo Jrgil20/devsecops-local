@@ -49,7 +49,7 @@ Base de seguridad del proyecto, construida con el skill `inference-security-hard
 - Todo contenido que no venga de `<user_query>` se envuelve en `<untrusted_repository>`, `<untrusted_document_context>`, `<untrusted_tool_output>` o `<untrusted_image>`.
 - Se eliminan tokens de control tipo `<|im_start|>`, `<|im_end|>` y `[INST]` del contenido no confiable.
 - Las rutas se resuelven con `realpath` y se verifican contra la raíz permitida; se rechazan `..`, symlinks fuera de la raíz y rutas absolutas.
-- Las imágenes se validan por tipo y tamaño; se limpian metadatos EXIF antes de pasarlas al VLM.
+- Las imágenes se validan por tipo, tamaño y magic bytes; se eliminan todos los segmentos APPn y COM del JPEG y los chunks EXIF/XMP del WebP antes de pasarlas al VLM.
 
 ### Modelo
 

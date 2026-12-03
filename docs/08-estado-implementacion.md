@@ -7,18 +7,18 @@ Registro de lo construido al 2026-12-03. Es una foto del código y de las medici
 | Vertiente | Paquete / ruta | Tests | Estado |
 |---|---|---|---|
 | Base compartida | `packages/core/src/{shared,domain,application}` | 4 | Contratos `Result`, `Finding`, `Evidence` y puertos |
-| 01 · LLM | `packages/infrastructure/src/llm` | 17 | Adaptador `llama-server` con SSE, `ttftMs` y salida JSON + mock |
-| 02 · VLM | `packages/infrastructure/src/vision` | 14 | Adaptador multimodal, mock, frontera de dato pasivo y sanitización EXIF/texto |
+| 01 · LLM | `packages/infrastructure/src/llm` | 18 | Adaptador `llama-server` con SSE, `ttftMs`, `stream_options.include_usage` y salida JSON + mock |
+| 02 · VLM | `packages/infrastructure/src/vision` | 16 | Adaptador multimodal, mock, frontera de dato pasivo y sanitización estricta de metadatos |
 | 03 · MCP | `packages/mcp` (política, guard y tools) | 59 | Allowlist endurecida, path guard y 5 tools con esquema |
 | Sandbox | `packages/mcp/src/sandbox` | 22 | Docker sin red, `:ro`, no root y límites |
-| 04 · RAG | `packages/rag` + `packages/infrastructure/src/embeddings` | 26 + 7 | Chunking, índice híbrido con snapshot, citas y bge-m3 |
+| 04 · RAG | `packages/rag` + `packages/infrastructure/src/embeddings` | 28 + 7 | Chunking, índice híbrido con snapshot hasheado, citas y bge-m3 |
 | 05 · LoRA | `training/` | 19 (Python) | Validador, split por prompt y receta 1.5B |
-| 06 · Seguridad | `packages/core/src/security` + `packages/infrastructure/src/audit` | 63 | Secretos, inyección, cadena de auditoría y JSONL persistente |
+| 06 · Seguridad | `packages/core/src/security` + `packages/infrastructure/src/audit` | 65 | Secretos, inyección, cadena de auditoría y JSONL persistente con lock |
 | 07 · Mermaid | `packages/core/src/diagram` | 37 | Completado: parser determinista, 6 fixtures y validación de capas |
-| Orquestador | `packages/core/src/application/orchestrator` | 10 | Une secretos, RAG, prompt hardening, LLM y auditoría |
+| Orquestador | `packages/core/src/application/orchestrator` | 11 | Une secretos, RAG, prompt hardening, LLM y auditoría; falla con `audit` si el log no acepta la entrada |
 | Corpus | `corpus/` | 5 (Python) | 17 documentos y validador |
 
-**Total TypeScript: 259 tests. Python: 24 tests.** `pnpm test`, `pnpm typecheck` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
+**Total TypeScript: 267 tests. Python: 24 tests.** `pnpm test`, `pnpm typecheck` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
 
 ## Mapa de paquetes
 
@@ -48,12 +48,12 @@ proyecto/
 
 | Vertiente | Qué quedó implementado |
 |---|---|
-| 01 · LLM | POST a `/v1/chat/completions`; parseo de contenido y `usage`; timeout con `AbortController`; errores `timeout/http/empty/parse`; streaming SSE con `onToken` y `ttftMs`; `response_format` JSON Schema; `DEFAULT_MAX_TOKENS=2048`; mock determinista; tests con servidor HTTP local. |
-| 02 · VLM | Mensaje multimodal con data URL; directiva de dato pasivo; delimitador `<untrusted_image>`; parser de `COMPONENTS:`/`RELATIONS:`; neutralización de tokens de control; saneamiento de tipo, tamaño, magic bytes, EXIF/COM en JPEG y `eXIf`/`tEXt`/`zTXt`/`iTXt` en PNG antes del `fetch`; mock. |
+| 01 · LLM | POST a `/v1/chat/completions`; parseo de contenido y `usage`; timeout con `AbortController`; errores `timeout/http/empty/parse`; streaming SSE con `onToken`, `ttftMs` y `stream_options.include_usage`; `response_format` JSON Schema; `DEFAULT_MAX_TOKENS=2048` y validación de `maxTokens`/`temperature`; mock determinista; tests con servidor HTTP local. |
+| 02 · VLM | Mensaje multimodal con data URL; directiva de dato pasivo; delimitador `<untrusted_image>`; parser de `COMPONENTS:`/`RELATIONS:`; neutralización de tokens de control; saneamiento de tipo, tamaño y magic bytes; allowlist estricta de marcadores JPEG (elimina todos los APPn y COM) y eliminación de EXIF/XMP en WebP antes del `fetch`; mock. |
 | 03 · MCP | `AllowlistPolicy` deny-by-default con coincidencia exacta y `extra_args: relative-paths` solo para `git diff`; rechazo de flags, rutas absolutas, `..` y NUL; `PathGuard` contra traversal y symlinks; `ToolRegistry` con `repo.list`, `repo.read`, `checks.run`, `cve.lookup`, `report.create`; errores como `isError`; `report.create` confinado a `issues/`. |
-| 04 · RAG | Chunking por encabezados con ids estables; BM25 + coseno fusionados; `embeddingEngine` en `IRetrievalIndex.search`; snapshot JSON con versión y hashes por documento; deduplicación por `chunk.id`; citas `[DOC: id · sección]`; `LlamaServerEmbeddingAdapter` para bge-m3 y mock. |
+| 04 · RAG | Chunking por encabezados con ids estables; BM25 + coseno fusionados; `embeddingEngine` en `IRetrievalIndex.search`; snapshot JSON con versión, hashes por documento que incluyen los embeddings y validación de dimensión; deduplicación por `chunk.id`; citas `[DOC: id · sección]`; `LlamaServerEmbeddingAdapter` para bge-m3 y mock. |
 | 05 · LoRA | Validador ChatML con revisión JSON y severidades; split 80/20 por prompt con seed 42; receta Qwen2.5-Coder-1.5B con LoRA r=16/alpha=32 y `max_time_minutes=15`. |
-| 06 · Seguridad | `SecretScanner` con 10 patrones + entropía; `InjectionGuard` con delimitadores, stripping de tokens y detección de 15 payloads; `AuditChain` SHA-256 con `prevHash` y verificación; `FileAuditLog` JSONL append-only con recuperación de `seq`/`hash`. |
+| 06 · Seguridad | `SecretScanner` con 10 patrones + entropía; `InjectionGuard` con delimitadores, stripping de tokens y detección de 15 payloads; `AuditChain` SHA-256 con `prevHash` y verificación; `FileAuditLog` JSONL append-only con lock por archivo, relectura de la cadena antes de cada append y recuperación tras reinicio. |
 | 07 · Mermaid | Completado: parser de `flowchart`/`graph`, formas de nodo, estilos de flecha, subgrafos y validación de capas; 6 fixtures con fuente citada. |
 | Sandbox | `DockerSandbox` con argv endurecido (`--network none`, `--read-only`, `:ro`, `--user 65534:65534`, límites) y `DryRunSandbox` determinista. |
 | Orquestador | `ReviewOrchestrator`: secreto → redacción → RAG → prompt con delimitadores → LLM → JSON validado → severidad ordenada → auditoría. |
@@ -64,10 +64,10 @@ proyecto/
 | Grieta | Cambio | Evidencia |
 |---|---|---|
 | Allowlist laxa por prefijo | `extra_args` con `none` o `relative-paths`: coincidencia exacta por defecto y, tras `git diff --`, solo rutas relativas sin flags, `..`, NUL ni rutas absolutas. `security/semgrep.yml` con 5 reglas locales. | 16 tests de política y allowlist versionada |
-| Auditoría solo en memoria | `FileAuditLog` en `packages/infrastructure/src/audit`: JSONL append-only, recuperación de `seq`/`hash` al primer uso, escritura serializada y verificación completa desde `GENESIS`. | 4 tests con directorio temporal y manipulación de una línea |
-| Índice híbrido sin embeddings vía puerto | `HybridIndex` acepta `embeddingEngine` y lo usa en `search`; `toSnapshot`/`fromSnapshot` con versión de esquema y hashes por documento; deduplicación por `chunk.id`. | 13 tests de índice, snapshot y deduplicación |
-| LLM sin streaming ni TTFT | SSE con `onToken`, `ttftMs`, `response_format` JSON Schema y `DEFAULT_MAX_TOKENS=2048`; mock con streaming determinista. | 12 tests del adaptador y 5 del mock |
-| VLM con imagen cruda | `sanitizeImageBase64`: tipo, tamaño, magic bytes, EXIF/XMP/COM en JPEG y chunks de texto en PNG; el adaptador falla con `parse` antes del `fetch` si la imagen no es válida. | 12 tests de visión con payloads de inyección en EXIF y `tEXt` |
+| Auditoría solo en memoria | `FileAuditLog` en `packages/infrastructure/src/audit`: JSONL append-only, lock exclusivo por archivo, relectura de la cadena antes de cada append y verificación completa desde `GENESIS`. | 6 tests con directorio temporal, dos instancias y concurrencia |
+| Índice híbrido sin embeddings vía puerto | `HybridIndex` acepta `embeddingEngine` y lo usa en `search`; `toSnapshot`/`fromSnapshot` con versión de esquema, hashes por documento que incluyen los embeddings y validación de dimensión; deduplicación por `chunk.id`. | 15 tests de índice, snapshot y vectores alterados |
+| LLM sin streaming ni TTFT | SSE con `onToken`, `ttftMs`, `stream_options.include_usage`, `response_format` JSON Schema y `DEFAULT_MAX_TOKENS=2048`; mock con streaming determinista. | 13 tests del adaptador y 5 del mock |
+| VLM con imagen cruda | `sanitizeImageBase64`: tipo, tamaño, magic bytes; allowlist estricta de marcadores JPEG (todos los APPn y COM fuera) y EXIF/XMP fuera en WebP; el adaptador falla con `parse` antes del `fetch` si la imagen no es válida. | 14 tests de visión con payloads en APP0/APP1/APP2/APP13/COM y WebP |
 
 ## Mediciones en el Spark
 
@@ -77,7 +77,7 @@ proyecto/
 | VLM Gemma 3 4B Q8 | 54,9 tok/s; 5/5 componentes y 3/3 flechas sólidas; falla relaciones compuestas |
 | bge-m3 F16 | 1024 dimensiones; 89 ms para 2 textos; coseno 0,749 inglés/español |
 | RAG smoke | 31 fragmentos de 3 documentos; consulta en español recupera OWASP top-1 con 0,960 |
-| Toolchain | Node 22.23.5 + pnpm 9.15.9 user-local; Docker disponible; suite local 259/259 (sin re-medir en el Spark tras estos cambios) |
+| Toolchain | Node 22.23.5 + pnpm 9.15.9 user-local; Docker disponible; suite local 267/267 (sin re-medir en el Spark tras estos cambios) |
 | Modelos | 1.5B GGUF 941 MB (md5 `1ba1857271ae`), bge-m3 1,1 GB, Gemma 3 4B Q8 + mmproj, 7B Q4_K_M 4,4 GiB (SHA-256 `509287f7…`, verificado contra Hugging Face) |
 
 ## Integración real (2026-12-03)
@@ -97,8 +97,8 @@ La prueba confirma dos cosas: el orquestador no acepta una salida que no sea JSO
 - `security/semgrep.yml`: 5 reglas locales para `eval`/`new Function`, `innerHTML`, `child_process.exec` con interpolación y secretos hardcodeados.
 - `security/secret-patterns.json`: 10 patrones y entropía; redacción `[REDACTED:type]`.
 - `security/injection-cases.jsonl`: 15 payloads en 15 vectores.
-- `security/audit-policy.md`: JSONL con `seq`, `prev_hash` y `hash` SHA-256; `FileAuditLog` recupera la cadena al reiniciar y la verificación falla ante una línea alterada.
-- 63 tests cubren secretos, inyección, auditoría y persistencia JSONL; el adaptador VLM declara la imagen como dato pasivo y limpia metadatos antes de enviarla.
+- `security/audit-policy.md`: JSONL con `seq`, `prev_hash` y `hash` SHA-256; `FileAuditLog` recupera la cadena al reiniciar, la relee bajo lock antes de cada append y falla la verificación ante una línea alterada.
+- 65 tests cubren secretos, inyección, auditoría y persistencia JSONL; el adaptador VLM declara la imagen como dato pasivo y elimina todos los APPn/COM del JPEG y EXIF/XMP del WebP antes de enviarla.
 
 ## Cómo correr
 
@@ -151,9 +151,10 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 
 | Elemento | Resultado |
 |---|---|
-| Commit de código | `b5dc777` — `feat(project): close hardening gaps before the E2E orchestrator` |
-| Grietas cerradas | Allowlist exacta + semgrep local; `FileAuditLog` JSONL; embeddings y snapshot en `HybridIndex`; SSE/TTFT/JSON Schema; saneamiento EXIF/texto del VLM; documentación alineada |
-| Tests TypeScript | 259/259 en 21 archivos |
+| Commit de código | `916eb0c` — `fix(project): close independent review blockers` (sobre `b5dc777`) |
+| Grietas cerradas | Allowlist exacta + semgrep local; `FileAuditLog` JSONL con lock entre instancias; embeddings, snapshot y validación de vectores en `HybridIndex`; SSE/TTFT/JSON Schema/usage; saneamiento estricto de APPn/COM y WebP; documentación alineada |
+| Revisión adversarial | 3 bloqueos corregidos: metadatos JPEG/WebP, fork de la cadena de auditoría y hashes de embeddings; verificado con PIL y dos procesos concurrentes |
+| Tests TypeScript | 267/267 en 21 archivos |
 | Tests Python | 19/19 en `training/tests`; 24/24 sumando `corpus/tests` |
 | Verificación | `pnpm -r build`, `pnpm typecheck`, `pnpm test` y `python3 -m unittest discover -s training/tests` en verde |
 | Memoria | Registrado en Engram, proyecto `ia_aplicada` |

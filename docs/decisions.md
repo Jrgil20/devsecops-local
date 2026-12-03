@@ -36,6 +36,8 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-30 | El 7B base sigue el JSON pero no aplica la regla de capas, produce falsos positivos y no cita evidencia; el LoRA y el few-shot del corpus son obligatorios para precisión y citas. | Confirmada | E2E del 2026-12-03: 1 verdadero positivo, 3 falsos positivos, 0 citas. |
 | D-31 | Índice de recuperación del MVP: `HybridIndex` (BM25 + coseno bge-m3) con snapshot JSON determinista y deduplicación por `chunk.id`; `sqlite-vec` queda como alternativa futura para evitar bindings nativos en ARM64/GB10. | Confirmada | Cierre de grietas 2026-12-03; RF-009/RNF-004; `docs/05-stack-sugerido.md`. |
 | D-32 | Allowlist de comandos con coincidencia exacta por defecto y `extra_args: relative-paths` solo para `git diff`; reglas locales de semgrep para TypeScript/JavaScript. | Confirmada | Cierre de grietas 2026-12-03; RF-017/RNF-006; `security/allowlist.json` y `security/semgrep.yml`. |
+| D-33 | El log de auditoría usa un lock exclusivo por archivo y relee la cadena antes de cada append; varias instancias o procesos comparten una sola cadena verificable. | Confirmada | Revisión adversarial 2026-12-03; RNF-008; `FileAuditLog`. |
+| D-34 | Sanitización de imágenes con allowlist estricta de marcadores JPEG (sin APPn ni COM) y eliminación de EXIF/XMP en WebP antes del VLM. | Confirmada | Revisión adversarial 2026-12-03; frontera F3/RNF-006; `imageSanitizer.ts`. |
 
 ## Preguntas abiertas
 
