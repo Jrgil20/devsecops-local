@@ -20,8 +20,9 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 
 - [x] Requisitos del curso capturados
 - [x] Idea elegida: Opción 6 — DevSecOps Local
-- [x] Documentación fundacional (visión, alcance, RF, RNF, features, stack)
-- [ ] Repositorio propio y esqueleto del monorepo
+- [x] Documentación fundacional (visión, alcance, RF, RNF, features, stack, plan)
+- [x] Bases de seguridad (threat model, allowlist, patrones de secretos, auditoría)
+- [x] Repositorio propio y esqueleto del monorepo
 - [ ] Implementación y verificación de los seis pilares
 - [ ] Demo en vivo sobre el DGX Spark
 
