@@ -33,6 +33,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-27 | Bases de seguridad creadas y versionadas: `docs/07-seguridad.md` + `security/` (allowlist, secret patterns, 15 payloads, audit policy). | Confirmada | Commit del 2026-12-03; checklist del skill `inference-security-hardening`. |
 | D-28 | Diagramas: Mermaid (texto) como formato primario con parser determinista; imágenes (draw.io, pizarra, captura) por VLM; cámara solo como prueba opcional. | Confirmada | Pedido del usuario, 2026-12-03. |
 | D-29 | El adaptador de ECC no sirve como revisor: no produce el JSON de hallazgos. El orquestador falla cerrado con `parse` y el LoRA de reseñas es obligatorio para el formato. | Confirmada | Smoke E2E del 2026-12-03 con 155 chunks y el 1.5B de ECC. |
+| D-30 | El 7B base sigue el JSON pero no aplica la regla de capas, produce falsos positivos y no cita evidencia; el LoRA y el few-shot del corpus son obligatorios para precisión y citas. | Confirmada | E2E del 2026-12-03: 1 verdadero positivo, 3 falsos positivos, 0 citas. |
 
 ## Preguntas abiertas
 

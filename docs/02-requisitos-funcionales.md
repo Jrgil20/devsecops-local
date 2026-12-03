@@ -90,7 +90,7 @@ Cada requisito debe ser verificable, tener prioridad MoSCoW y pertenecer a exact
 - **Prioridad:** Must
 - **Feature:** F-04
 - **Criterios de aceptación:**
-  1. La indexación de una carpeta con 50 documentos produce un reporte con cantidad de documentos y fragmentos.
+  1. La indexación de una carpeta con 15 documentos curados produce un reporte con cantidad de documentos y fragmentos.
   2. Una segunda indexación sin cambios no duplica fragmentos ni vectores.
 - **Estado:** Confirmado
 
@@ -170,7 +170,7 @@ Cada requisito debe ser verificable, tener prioridad MoSCoW y pertenecer a exact
 - **Prioridad:** Must
 - **Feature:** F-06
 - **Criterios de aceptación:**
-  1. Un comando permitido (`pnpm test`) corre en el sandbox sin red y devuelve su salida.
+  1. Un comando permitido (`tsc --noEmit` o `eslint` de la allowlist) corre en el sandbox sin red y devuelve su salida.
   2. Un comando no listado se rechaza antes de ejecutarse, con error tipado y registro de auditoría.
 - **Estado:** Confirmado
 

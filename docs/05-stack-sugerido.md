@@ -22,7 +22,7 @@ La recomendación es una propuesta, no una decisión cerrada. Cada elección se 
 | Embeddings | `bge-m3` F16 GGUF servido por `llama-server` en `/v1/embeddings`, puerto 8089 | Un solo runtime para LLM y embeddings. Validado el 2026-12-03: 1024 dimensiones, 89 ms para 2 textos y coseno 0,749 entre inglés y español. |
 | Diagramas | Parser Mermaid propio en TypeScript + VLM para imágenes | Mermaid es texto: cero OCR y validación de capas determinista. El VLM cubre draw.io, pizarras y capturas; la cámara queda como prueba opcional. |
 | Modelo maestro | Qwen3-Coder-30B en `127.0.0.1:8080` del laboratorio | Generación sintética sin descargar pesos ni competir por el puerto del proyecto. |
-| Índice de recuperación | SQLite FTS5 (BM25) + `sqlite-vec`, híbrido | Cero servicios; combina búsqueda lexical y semántica para citas más precisas con 17 documentos (RF-009, RNF-004). |
+| Índice de recuperación | `HybridIndex` propio (BM25 + coseno bge-m3) con snapshot JSON determinista en disco | Implementación del MVP sin bindings nativos: evita compilar `sqlite-vec` en ARM64/GB10 y mantiene el índice en un archivo versionado y deduplicado por `chunk.id`. El snapshot permite reindexar sin duplicar y verificar hashes por documento (RF-009, RNF-004). |
 | Núcleo y backend | TypeScript ESM + Fastify + capas `domain`/`application`/`infrastructure` | Mantiene la regla de dependencias y el patrón de puertos/adaptadores de ECC (RNF-010, RNF-011). |
 | Servidor MCP | `@modelcontextprotocol/sdk` en TypeScript, transporte stdio y HTTP local | Un solo lenguaje para backend y herramientas; la whitelist y el sandbox se implementan en el mismo borde (RF-017). |
 | Sandbox | Docker con `--network none`, montaje `:ro`, usuario no root y límites de CPU/memoria/tiempo | Aísla linters y tests del host y cumple el mínimo privilegio (RNF-006). Alternativa: `bubblewrap` si no hay Docker. |
@@ -39,7 +39,7 @@ La recomendación es una propuesta, no una decisión cerrada. Cada elección se 
 | Área | Tecnología alternativa | Ventaja y costo de cambio |
 |---|---|---|
 | Backend y MCP | Python (FastAPI + FastMCP + LlamaIndex) | Ecosistema RAG más maduro y menos glue code; costo: dos lenguajes, se pierde la reutilización directa de la CLI hexagonal de ECC y hay que duplicar puertos y pruebas. |
-| Índice vectorial | Chroma o Qdrant | Mejor búsqueda híbrida y filtros; costo: un servicio más que operar, más memoria en el Spark y un punto de fallo adicional para un corpus pequeño. |
+| Índice vectorial | SQLite FTS5 + `sqlite-vec` (o Chroma/Qdrant) | Mejor búsqueda híbrida y filtros a mayor escala; costo: compilación nativa en ARM64/GB10 o un servicio más que operar. Se pospone como alternativa futura hasta medir que el snapshot JSON no alcanza para el corpus curado. |
 | Sandbox | `bubblewrap` + `firejail` | Menos dependencias que Docker; costo: configuración frágil entre distribuciones y menos aislamiento de red verificable. |
 | Entrada de casos | GitHub App self-hosted | Flujo de PR más realista; costo: credenciales, red y alcance fuera del MVP (ver `01-alcance.md`). |
 | UI | CLI + reporte HTML estático | Menos trabajo y reutiliza la CLI; costo: peor demo para imágenes y trazas, y se pierde la interfaz validada con el usuario. |
