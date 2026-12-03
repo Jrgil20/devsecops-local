@@ -8,7 +8,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-02 | Interfaz principal: web UI local con carga de repo, diff e imágenes y reporte navegable. | Confirmada | Respuesta del usuario al checkpoint, 2026-12-03. |
 | D-03 | Reutilizar de Edge Clean Copilot el pipeline (recetas LoRA, GGUF, `llama-server`, CLI hexagonal, mock y evaluación), no el adaptador ya entrenado. | Confirmada | Brief del usuario y `06-plan-de-trabajo.md`. |
 | D-04 | Entrada de casos desde repositorios y diffs locales; sin API de GitHub/GitLab en el MVP. | Confirmada | Respuesta #5, 2026-12-03. |
-| D-05 | Modelo garantizado: Qwen2.5-Coder-1.5B-Instruct + LoRA (base cacheada). Qwen2.5-Coder-7B se usa como comparación si la descarga y las ventanas alcanzan. | Confirmada | Respuestas #13 y #15; red medida a ~1,66 MB/s. |
+| D-05 | Modelo garantizado: Qwen2.5-Coder-1.5B-Instruct + LoRA (base cacheada). Qwen2.5-Coder-7B se usa como comparación si la descarga y las ventanas alcanzan. Medición del 2026-12-03: 164 tok/s con el 1.5B Q4_K_M en el GB10. | Confirmada | Respuestas #13 y #15; benchmark del Spark. |
 | D-06 | VLM: Gemma 3 4B-it Q8_0 + `mmproj` ya presentes en el Spark. Qwen2.5-VL-7B solo si se descarga y aporta una mejora medida. | Confirmada | Respuesta #14; inventario del Spark, 2026-12-03. |
 | D-07 | Embeddings: bge-m3 F16 GGUF servido por `llama-server`; índice híbrido BM25 + `sqlite-vec`. | Confirmada | Respuesta #21 y `05-stack-sugerido.md`. |
 | D-08 | Modelo maestro del dataset sintético: Qwen3-Coder-30B servido en `127.0.0.1:8080` del laboratorio. | Confirmada | Respuesta #17; endpoint verificado el 2026-12-03. |
@@ -27,6 +27,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-21 | Comparación Base vs. LoRA obligatoria, con las mismas métricas sobre el golden set. | Confirmada | Respuesta #20. |
 | D-22 | Entrega: repo público, `docker compose`, demo en vivo, video de respaldo e informe técnico. | Confirmada | Respuestas #33, #35 y #36. |
 | D-23 | Puertos: 8087 LLM, 8088 VLM, 8089 embeddings, 8091 UI; verificar con `ss` antes de cada corrida. | Confirmada | `ss -ltn` del 2026-12-03: 8080 y 8090 ocupados; 8087–8089 y 8091 libres. |
+| D-24 | Toolchain del Spark: Node 22.23.5 + pnpm 9.15.9 user-local en `.tools/node`, activado con `source scripts/env.sh`; sin sudo ni instalación global. | Confirmada | Instalado y verificado el 2026-12-03 en `dgx-spark`. |
 
 ## Preguntas abiertas
 

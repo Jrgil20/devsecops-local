@@ -18,7 +18,7 @@ Plan de ejecución del MVP documentado en `00-vision.md` a `05-stack-sugerido.md
 | Modelo | Tamaño | Estado | Uso |
 |---|---|---|---|
 | Qwen2.5-Coder-1.5B-Instruct | 3,1 GB | Cacheado en `~/.cache/huggingface` | Base de entrenamiento del LoRA |
-| ECC 1.5B GGUF Q4_K_M | 941 MB | Copiado a `~/devsecops-local/models/` | Smoke test de `llama-server` y respaldo |
+| ECC 1.5B GGUF Q4_K_M | 941 MB | Copiado a `~/devsecops-local/models/` | Smoke test de `llama-server`, 164 tok/s medidos y respaldo |
 | Gemma 3 4B-it Q8_0 + mmproj | 3,9 GB + 812 MB | Ya presente en `~/models/` | VLM para diagramas y capturas |
 | bge-m3 F16 GGUF | 1,16 GB | Descargando | Embeddings del RAG |
 | Qwen2.5-Coder-7B GGUF Q4_K_M | ~4,7 GB | Descargando | Comparación de calidad en inferencia |
@@ -26,6 +26,18 @@ Plan de ejecución del MVP documentado en `00-vision.md` a `05-stack-sugerido.md
 | Qwen3-Coder-30B | servido | En `127.0.0.1:8080` (lab) | Modelo maestro del dataset sintético |
 
 Decisión por velocidad de red: el 1.5B es el camino crítico y el 7B es un extra. Si la descarga del 7B no termina antes de S2, no se bloquea el sprint: se entrena el 1.5B y se documenta el 7B como trabajo futuro.
+
+## Toolchain del Spark (verificado el 2026-12-03)
+
+| Componente | Estado |
+|---|---|
+| Node 22.23.5 + pnpm 9.15.9 | Instalados en `.tools/node` sin sudo; se activan con `source scripts/env.sh` |
+| Node 20.18.0 + pnpm 12.16.1 | Ya existían en `~/.local/bin` para shells de login |
+| Docker | Disponible sin sudo |
+| llama.cpp | `~/llama.cpp/build/bin/llama-server` |
+| GPU | GB10 con 124 GB unificados; 164 tok/s medidos con el 1.5B Q4_K_M |
+
+Medición inicial: tres prompts cortos dieron 164 tok/s agregados y 84 % de pico de GPU. El benchmark de ECC sobre 6 casos dio CAS 75.83/100 con motor regex, porque la corrida no tenía Node en el PATH; no es comparable con el 75.83/74.83 AST publicado. Con Node 22 y `pnpm install`, el analizador AST queda disponible.
 
 ## Sprint 1 — Núcleo, RAG, MCP y sandbox (S1)
 
@@ -157,6 +169,7 @@ No se reutilizan: el adaptador entrenado para refactor, sus métricas CAS como s
 | OCR de diagramas/capturas | Multimodal poco confiable | Draw.io exportado y capturas nítidas; declarar ilegibilidad en vez de inventar |
 | Escape del sandbox | Falla de seguridad grave | Docker sin red, copia read-only, no root; suite adversarial antes del demo |
 | Spark compartido | Ventanas y puertos | Preflight con `ss`/`nvidia-smi`; reservar 8087–8089/8091; no tocar 8080/8084/8085/8086 |
+| Node/AST en el Spark | El eval de ECC cayó a regex por no tener Node en el PATH | Node 22 en `.tools/node` + `source scripts/env.sh`; ejecutar `pnpm install` antes de S1 y verificar el AST |
 | Datos escasos de reseñas | LoRA sobreajustado | 5–10 reales + sintéticas; ≥ 40 prompts; split por prompt |
 | Latencia > 90 s | Demo incómoda | Medir en S1; recortar capturas o reducir el diff |
 
