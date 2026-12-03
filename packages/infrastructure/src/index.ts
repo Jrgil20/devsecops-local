@@ -10,3 +10,8 @@ export {
 export type { LlamaServerVisionConfig } from "./vision/LlamaServerVisionAdapter.js";
 export { MockVisionAdapter } from "./vision/MockVisionAdapter.js";
 export type { MockVisionOptions } from "./vision/MockVisionAdapter.js";
+
+export { LlamaServerEmbeddingAdapter } from "./embeddings/LlamaServerEmbeddingAdapter.js";
+export type { LlamaServerEmbeddingOptions } from "./embeddings/LlamaServerEmbeddingAdapter.js";
+export { MockEmbeddingAdapter } from "./embeddings/MockEmbeddingAdapter.js";
+export type { MockEmbeddingOptions } from "./embeddings/MockEmbeddingAdapter.js";
