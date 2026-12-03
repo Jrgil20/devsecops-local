@@ -51,8 +51,11 @@ def coder7b_hf():
 STEPS = [
     ("bge-m3-f16", bge),
     ("qwen2.5-coder-7b-gguf-q4_k_m", coder7b_gguf),
-    ("qwen2.5-coder-7b-hf", coder7b_hf),
 ]
+# The 15 GB 7B HF base is opt-in: at ~1.66 MB/s it is a ~2.5 h download and the
+# guaranteed trainable path is the cached 1.5B base. Enable only if there is time.
+if os.environ.get("WITH_7B_BASE") == "1":
+    STEPS.append(("qwen2.5-coder-7b-hf", coder7b_hf))
 
 if __name__ == "__main__":
     only = sys.argv[1] if len(sys.argv) > 1 else None

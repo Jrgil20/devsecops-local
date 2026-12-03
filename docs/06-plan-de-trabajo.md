@@ -22,7 +22,7 @@ Plan de ejecución del MVP documentado en `00-vision.md` a `05-stack-sugerido.md
 | Gemma 3 4B-it Q8_0 + mmproj | 3,9 GB + 812 MB | Ya presente en `~/models/` | VLM para diagramas y capturas |
 | bge-m3 F16 GGUF | 1,16 GB | Descargando | Embeddings del RAG |
 | Qwen2.5-Coder-7B GGUF Q4_K_M | ~4,7 GB | Descargando | Comparación de calidad en inferencia |
-| Qwen2.5-Coder-7B-Instruct HF | ~15 GB | Descarga de fondo | Base opcional para LoRA de 7B |
+| Qwen2.5-Coder-7B-Instruct HF | ~15 GB | Opt-in (`WITH_7B_BASE=1`) | Base opcional para LoRA de 7B; no bloquea S2 |
 | Qwen3-Coder-30B | servido | En `127.0.0.1:8080` (lab) | Modelo maestro del dataset sintético |
 
 Decisión por velocidad de red: el 1.5B es el camino crítico y el 7B es un extra. Si la descarga del 7B no termina antes de S2, no se bloquea el sprint: se entrena el 1.5B y se documenta el 7B como trabajo futuro.
