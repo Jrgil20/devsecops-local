@@ -9,10 +9,10 @@ Cada feature agrupa uno o más requisitos funcionales. La tabla de trazabilidad 
 - **Verificación:** Set dorado de 10 PRs con 20 defectos sembrados y 2–3 PRs hold-out puro; se calculan recall y precisión y se revisa manualmente una muestra.
 
 ## F-02 — Análisis de diagramas de arquitectura
-- **Descripción:** El VLM interpreta un diagrama cargado como imagen y el sistema lo contrasta con el código y los ADRs para señalar inconsistencias.
-- **Corte del MVP:** Incluida — cubre el pilar multimodal con un caso distinto al de las capturas.
+- **Descripción:** El sistema parsea diagramas Mermaid de forma determinista y usa el VLM para imágenes (draw.io, pizarras, capturas); luego contrasta componentes y relaciones con el código y los ADRs.
+- **Corte del MVP:** Incluida — cubre el pilar multimodal y permite validar capas sin OCR.
 - **Requisitos asociados:** RF-005, RF-006
-- **Verificación:** 5 diagramas con inconsistencias conocidas; se compara la lista de componentes e inconsistencias contra la esperada.
+- **Verificación:** 4 fixtures Mermaid descargados con fuente citada y 5 imágenes con inconsistencias conocidas; se comparan componentes, relaciones y violaciones de capa.
 
 ## F-03 — Análisis de capturas de error
 - **Descripción:** El VLM extrae el error y el stack trace de una captura de UI o consola y el sistema lo correlaciona con archivos del repositorio.

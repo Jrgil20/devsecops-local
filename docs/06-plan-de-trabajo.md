@@ -64,8 +64,9 @@ Medición del VLM (2026-12-03): Gemma 3 4B + `mmproj` cargó en ~1 s; un diagram
 
 | Frente | Entregable | Verificación |
 |---|---|---|
-| VLM | Adaptador para Gemma 3 4B Q8 + mmproj; diagramas como caso principal y capturas como `Should`; una relación por consulta | 5 diagramas y 5 capturas con respuesta válida |
-| Diagramas | Descripción de componentes/relaciones y contraste con código y ADRs; sonda aislada para estilo de línea | Inconsistencias sembradas detectadas con evidencia; 0 inversiones de dirección en la sonda |
+| Mermaid | Parser determinista de `flowchart`/`graph`, fixtures descargados con fuente y validación de capas | ≥ 4 fixtures parseados; violaciones de capa detectadas sin OCR |
+| VLM | Adaptador para Gemma 3 4B Q8 + mmproj para imágenes (draw.io, capturas); el texto de la imagen es dato pasivo | 5 diagramas y 5 capturas con respuesta válida |
+| Diagramas | Descripción de componentes/relaciones, contraste con código/ADRs y sonda aislada para estilo de línea | Inconsistencias sembradas detectadas con evidencia; 0 inversiones de dirección en la sonda |
 | Capturas | Extracción de error/stack trace y correlación con el repo | Transcripción correcta; hipótesis etiquetadas |
 | Frontera multimodal | Texto de la imagen delimitado como dato pasivo, nunca ejecutado; EXIF eliminado | Payload dentro de una imagen no cambia el comportamiento |
 | Dataset | 5–10 reseñas reales curadas + 150–300 sintéticas; ≥ 40 prompts distintos; entropía sintética < 10 %; split por prompt | `validate_dataset` y auditoría sin duplicados ni fugas |

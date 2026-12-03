@@ -7,7 +7,8 @@
 - Verificación de reglas de arquitectura contra ADRs y reglas de capas.
 - Ejecución de linters y pruebas permitidas dentro de un sandbox y anexo de resultados al reporte.
 - Consulta de CVEs locales para las dependencias modificadas.
-- Interpretación de diagramas de arquitectura y contraste con el código y los ADRs.
+- Interpretación de diagramas Mermaid con parser determinista y de imágenes (draw.io, pizarra, captura) con VLM; contraste con código y ADRs.
+- Cámara como entrada opcional de laboratorio, nunca como caso principal del demo.
 - Interpretación de capturas de UI o consola y correlación con archivos del repositorio.
 - RAG sobre guías de estilo, ADRs, normas OWASP internas y documentación de APIs, con citas.
 - Corpus inicial de 15 documentos curados en inglés técnico; reporte final en español.

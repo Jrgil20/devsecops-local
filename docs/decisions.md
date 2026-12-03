@@ -31,6 +31,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-25 | VLM: las relaciones se consultan de a una y el estilo de línea se valida con una sonda aislada; una enumeración compuesta no se acepta como evidencia. | Confirmada | Smoke test del 2026-12-03: acertó 5/5 componentes y falló una flecha punteada en la consulta compuesta. |
 | D-26 | Contexto de inferencia: `-c 32768` para el LLM de revisión (flujo con esquemas de herramientas) y `-c 8192` para el VLM. | Confirmada | `inference-security-hardening`, procedimiento C; evita el agotamiento de contexto en agentes. |
 | D-27 | Bases de seguridad creadas y versionadas: `docs/07-seguridad.md` + `security/` (allowlist, secret patterns, 15 payloads, audit policy). | Confirmada | Commit del 2026-12-03; checklist del skill `inference-security-hardening`. |
+| D-28 | Diagramas: Mermaid (texto) como formato primario con parser determinista; imágenes (draw.io, pizarra, captura) por VLM; cámara solo como prueba opcional. | Confirmada | Pedido del usuario, 2026-12-03. |
 
 ## Preguntas abiertas
 

@@ -57,3 +57,4 @@ Los equipos de ingeniería en empresas reguladas o con código propietario no pu
 - La interfaz principal es una web UI local (decisión validada con el usuario el 2026-12-03).
 - Sin autenticación multiusuario: el acceso se limita a loopback y túnel SSH.
 - El demo se organiza en 2–3 escenarios separados: PR, diagrama y prueba adversaria.
+- El formato primario de diagramas es Mermaid; las imágenes (draw.io, pizarra, captura) quedan como entrada secundaria del VLM y la cámara como prueba opcional.
