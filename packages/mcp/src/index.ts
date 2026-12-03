@@ -1,5 +1,9 @@
 export { AllowlistPolicy } from "./policy/AllowlistPolicy.js";
-export type { AllowlistCommandConfig, AllowlistConfig } from "./policy/AllowlistPolicy.js";
+export type {
+  AllowlistCommandConfig,
+  AllowlistConfig,
+  ExtraArgsMode,
+} from "./policy/AllowlistPolicy.js";
 
 export { PathGuard, isWithin } from "./guard/PathGuard.js";
 export type { PathGuardError, PathGuardErrorKind } from "./guard/PathGuard.js";

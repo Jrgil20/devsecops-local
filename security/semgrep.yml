@@ -1,0 +1,63 @@
+rules:
+  - id: devsecops-no-eval
+    languages: [typescript, javascript]
+    message: >-
+      eval() executes attacker-controlled strings as code. Remove it and use a
+      structured parser or an explicit dispatch table instead.
+    severity: ERROR
+    patterns:
+      - pattern: eval(...)
+
+  - id: devsecops-no-new-function
+    languages: [typescript, javascript]
+    message: >-
+      new Function() compiles strings into executable code and bypasses static
+      analysis. Use a declarative mapping of allowed operations instead.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: new Function(...)
+          - pattern: Function(...)
+
+  - id: devsecops-no-innerhtml-assignment
+    languages: [typescript, javascript]
+    message: >-
+      Assigning untrusted content to innerHTML enables DOM XSS. Use textContent
+      or a sanitizer that produces safe DOM nodes.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $TARGET.innerHTML = $VALUE
+          - pattern: $TARGET.outerHTML = $VALUE
+          - pattern: $TARGET.insertAdjacentHTML(...)
+
+  - id: devsecops-child-process-exec-interpolation
+    languages: [typescript, javascript]
+    message: >-
+      Interpolating values into child_process.exec() enables shell injection.
+      Use execFile/spawn with an argument array and no shell.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: $CP.exec(`...${...}...`, ...)
+          - pattern: $CP.exec($CMD + $ARG, ...)
+          - pattern: exec(`...${...}...`, ...)
+          - pattern: exec($CMD + $ARG, ...)
+
+  - id: devsecops-hardcoded-secret
+    languages: [typescript, javascript]
+    message: >-
+      A credential-looking value is hardcoded in source. Load secrets from the
+      environment or a local secret store and never commit them.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: const $NAME = "$VALUE"
+          - pattern: let $NAME = "$VALUE"
+          - pattern: var $NAME = "$VALUE"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i)(api[_-]?key|secret|token|password|passwd|private[_-]?key|access[_-]?key)
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^.{12,}$

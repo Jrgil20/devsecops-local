@@ -28,6 +28,7 @@ const CONFIG: AllowlistConfig = {
       bin: "git",
       args: ["diff", "--no-ext-diff", "--no-color", "--"],
       timeout_ms: 15000,
+      extra_args: "relative-paths",
     },
   },
 };

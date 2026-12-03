@@ -53,6 +53,28 @@ describe("MockInferenceAdapter", () => {
     expect(result.value.latencyMs).toBe(12);
   });
 
+  it("streams the completion through onToken and reports ttftMs", async () => {
+    const adapter = new MockInferenceAdapter({
+      text: "structured review output",
+      ttftMs: 7,
+    });
+    const tokens: string[] = [];
+
+    const result = await adapter.complete({
+      system: "s",
+      user: "u",
+      onToken: (token) => tokens.push(token),
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected a successful completion");
+    }
+    expect(tokens.length).toBeGreaterThan(1);
+    expect(tokens.join("")).toBe("structured review output");
+    expect(result.value.ttftMs).toBe(7);
+  });
+
   it("never touches the network", async () => {
     const fetchSpy = vi.fn(() => {
       throw new Error("the mock must not perform network calls");

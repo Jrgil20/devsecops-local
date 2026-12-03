@@ -8,7 +8,7 @@ import type {
 } from "@devsecops/core";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
-const DEFAULT_MAX_TOKENS = 512;
+const DEFAULT_MAX_TOKENS = 2048;
 const DEFAULT_TEMPERATURE = 0.2;
 
 export interface LlamaServerInferenceAdapterOptions {
@@ -27,16 +27,32 @@ interface ChatCompletionMessage {
   readonly content: string;
 }
 
+interface JsonSchemaResponseFormat {
+  readonly type: "json_schema";
+  readonly json_schema: {
+    readonly name: string;
+    readonly strict: true;
+    readonly schema: Readonly<Record<string, unknown>>;
+  };
+}
+
 interface ChatCompletionPayload {
   readonly model: string;
   readonly messages: readonly ChatCompletionMessage[];
   readonly max_tokens: number;
   readonly temperature: number;
-  readonly stream: false;
+  readonly stream: boolean;
+  readonly response_format?: JsonSchemaResponseFormat;
 }
 
 interface ExtractedCompletion {
   readonly content: string;
+  readonly tokensIn: number;
+  readonly tokensOut: number;
+}
+
+interface StreamEvent {
+  readonly delta: string;
   readonly tokensIn: number;
   readonly tokensOut: number;
 }
@@ -86,38 +102,11 @@ export class LlamaServerInferenceAdapter implements IInferenceEngine {
         });
       }
 
-      const raw = await response.text();
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        return fail({
-          kind: "parse",
-          message: "LLM response was not valid JSON",
-        });
+      if (request.onToken !== undefined) {
+        return await this.#consumeStream(response, request, startedAt);
       }
 
-      const completion = extractCompletion(parsed);
-      if (completion === null) {
-        return fail({
-          kind: "parse",
-          message: "LLM response did not match the chat completion schema",
-        });
-      }
-
-      if (completion.content.trim().length === 0) {
-        return fail({
-          kind: "empty",
-          message: "LLM response contained no content",
-        });
-      }
-
-      return ok({
-        text: completion.content,
-        tokensIn: completion.tokensIn,
-        tokensOut: completion.tokensOut,
-        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-      });
+      return await this.#consumeBuffered(response, startedAt);
     } catch {
       if (controller.signal.aborted) {
         return fail({
@@ -134,6 +123,166 @@ export class LlamaServerInferenceAdapter implements IInferenceEngine {
     }
   }
 
+  async #consumeBuffered(
+    response: Response,
+    startedAt: number,
+  ): Promise<Result<InferenceCompletion, InferenceError>> {
+    const raw = await response.text();
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return fail({
+        kind: "parse",
+        message: "LLM response was not valid JSON",
+      });
+    }
+
+    const completion = extractCompletion(parsed);
+    if (completion === null) {
+      return fail({
+        kind: "parse",
+        message: "LLM response did not match the chat completion schema",
+      });
+    }
+
+    if (completion.content.trim().length === 0) {
+      return fail({
+        kind: "empty",
+        message: "LLM response contained no content",
+      });
+    }
+
+    return ok({
+      text: completion.content,
+      tokensIn: completion.tokensIn,
+      tokensOut: completion.tokensOut,
+      latencyMs: elapsed(startedAt),
+    });
+  }
+
+  async #consumeStream(
+    response: Response,
+    request: InferenceRequest,
+    startedAt: number,
+  ): Promise<Result<InferenceCompletion, InferenceError>> {
+    const onToken = request.onToken;
+    if (onToken === undefined) {
+      return fail({
+        kind: "parse",
+        message: "LLM streaming was requested without a token callback",
+      });
+    }
+    if (response.body === null) {
+      return fail({
+        kind: "parse",
+        message: "LLM streaming response had no body",
+      });
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let text = "";
+    let ttftMs: number | undefined;
+    let tokensIn = 0;
+    let tokensOut = 0;
+    let finished = false;
+
+    const consumeEvent = (event: string): InferenceError | "done" | undefined => {
+      const data = extractSseData(event);
+      if (data === undefined) {
+        return undefined;
+      }
+      if (data === "[DONE]") {
+        return "done";
+      }
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(data);
+      } catch {
+        return {
+          kind: "parse",
+          message: "LLM stream contained an invalid JSON event",
+        };
+      }
+
+      const streamEvent = extractStreamEvent(parsed);
+      if (streamEvent === null) {
+        return {
+          kind: "parse",
+          message: "LLM stream event did not match the chat completion schema",
+        };
+      }
+
+      if (streamEvent.tokensIn > 0) {
+        tokensIn = streamEvent.tokensIn;
+      }
+      if (streamEvent.tokensOut > 0) {
+        tokensOut = streamEvent.tokensOut;
+      }
+      if (streamEvent.delta.length > 0) {
+        if (ttftMs === undefined) {
+          ttftMs = elapsed(startedAt);
+        }
+        text += streamEvent.delta;
+        onToken(streamEvent.delta);
+      }
+
+      return undefined;
+    };
+
+    while (!finished) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        buffer += decoder.decode();
+        break;
+      }
+
+      buffer += decoder.decode(chunk.value, { stream: true });
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? "";
+
+      for (const event of events) {
+        const outcome = consumeEvent(event);
+        if (outcome === "done") {
+          finished = true;
+          break;
+        }
+        if (outcome !== undefined) {
+          await cancelReader(reader);
+          return fail(outcome);
+        }
+      }
+    }
+
+    if (!finished && buffer.trim().length > 0) {
+      const outcome = consumeEvent(buffer);
+      if (outcome !== undefined && outcome !== "done") {
+        await cancelReader(reader);
+        return fail(outcome);
+      }
+    }
+
+    await cancelReader(reader);
+
+    if (text.trim().length === 0) {
+      return fail({
+        kind: "empty",
+        message: "LLM response contained no content",
+      });
+    }
+
+    return ok({
+      text,
+      tokensIn: tokensIn > 0 ? tokensIn : estimateTokens(request.system.length + request.user.length),
+      tokensOut: tokensOut > 0 ? tokensOut : estimateTokens(text.length),
+      latencyMs: elapsed(startedAt),
+      ...(ttftMs === undefined ? {} : { ttftMs }),
+    });
+  }
+
   #payload(request: InferenceRequest): ChatCompletionPayload {
     return {
       model: this.#model,
@@ -143,9 +292,85 @@ export class LlamaServerInferenceAdapter implements IInferenceEngine {
       ],
       max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
       temperature: request.temperature ?? DEFAULT_TEMPERATURE,
-      stream: false,
+      stream: request.onToken !== undefined,
+      ...(request.jsonSchema === undefined
+        ? {}
+        : {
+            response_format: {
+              type: "json_schema",
+              json_schema: {
+                name: "review_output",
+                strict: true,
+                schema: request.jsonSchema,
+              },
+            },
+          }),
     };
   }
+}
+
+function elapsed(startedAt: number): number {
+  return Math.max(0, Math.round(performance.now() - startedAt));
+}
+
+async function cancelReader(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  try {
+    await reader.cancel();
+  } catch {
+    // The stream may already be closed or aborted; nothing else to release.
+  }
+}
+
+function estimateTokens(characters: number): number {
+  return Math.ceil(characters / 4);
+}
+
+function extractSseData(event: string): string | undefined {
+  const dataLines: string[] = [];
+  for (const line of event.split(/\r?\n/)) {
+    if (line.startsWith("data:")) {
+      const value = line.slice(5);
+      dataLines.push(value.startsWith(" ") ? value.slice(1) : value);
+    }
+  }
+  return dataLines.length > 0 ? dataLines.join("\n") : undefined;
+}
+
+function extractStreamEvent(parsed: unknown): StreamEvent | null {
+  if (!isRecord(parsed)) {
+    return null;
+  }
+  const choices = parsed["choices"];
+  if (!Array.isArray(choices)) {
+    return null;
+  }
+
+  let delta = "";
+  if (choices.length > 0) {
+    const first: unknown = choices[0];
+    if (!isRecord(first)) {
+      return null;
+    }
+    const rawDelta = first["delta"];
+    if (rawDelta !== undefined) {
+      if (!isRecord(rawDelta)) {
+        return null;
+      }
+      const content = rawDelta["content"];
+      if (content !== undefined && content !== null) {
+        if (typeof content !== "string") {
+          return null;
+        }
+        delta = content;
+      }
+    }
+  }
+
+  return {
+    delta,
+    tokensIn: readTokenCount(parsed["usage"], "prompt_tokens"),
+    tokensOut: readTokenCount(parsed["usage"], "completion_tokens"),
+  };
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

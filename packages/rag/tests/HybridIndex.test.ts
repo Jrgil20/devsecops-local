@@ -1,7 +1,9 @@
-import type { IRetrievalIndex } from "@devsecops/core";
+import type { IEmbeddingEngine, IRetrievalIndex } from "@devsecops/core";
+import { fail, ok } from "@devsecops/core";
 import { describe, expect, it } from "vitest";
 
 import { HybridIndex } from "../src/HybridIndex.js";
+import type { EmbeddedChunk } from "../src/HybridIndex.js";
 import type { MarkdownChunk } from "../src/chunking.js";
 
 const chunks: readonly MarkdownChunk[] = [
@@ -150,6 +152,110 @@ describe("HybridIndex", () => {
       if (!result.ok) {
         expect(result.error.kind).toBe("invalid_query");
       }
+    }
+  });
+
+  it("embeds the query through the port when an embedding engine is configured", async () => {
+    const engine: IEmbeddingEngine = {
+      embed: async () => ok([[1, 0, 0]]),
+    };
+    const index = new HybridIndex(
+      [
+        {
+          id: "semantic#0",
+          document: "semantic",
+          section: "Vectors",
+          text: "nothing shared here",
+          embedding: [1, 0, 0],
+        },
+        {
+          id: "other#0",
+          document: "other",
+          section: "Vectors",
+          text: "also unrelated prose",
+          embedding: [0, 1, 0],
+        },
+      ],
+      { embeddingEngine: engine },
+    );
+
+    const result = await index.search({ text: "zzz", k: 2 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.value.map((chunk) => chunk.id)).toEqual(["semantic#0"]);
+    expect(result.value[0]?.score).toBeCloseTo(0.5, 10);
+  });
+
+  it("returns a store error when the embedding engine fails", async () => {
+    const engine: IEmbeddingEngine = {
+      embed: async () => fail({ kind: "http", message: "embedding backend down" }),
+    };
+    const index = new HybridIndex(chunks, { embeddingEngine: engine });
+
+    const result = await index.search({ text: "authentication", k: 2 });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.kind).toBe("store");
+    }
+  });
+
+  it("serializes and restores chunks, embeddings and scores without loss", () => {
+    const embedded: readonly EmbeddedChunk[] = [
+      {
+        id: "security#auth#0",
+        document: "security",
+        section: "Auth",
+        text: "Authentication tokens must expire after fifteen minutes.",
+        embedding: [1, 0, 0],
+      },
+      {
+        id: "security#cache#0",
+        document: "security",
+        section: "Cache",
+        text: "Caching reduces read latency but requires invalidation.",
+        embedding: [0.5, 0.5, 0],
+      },
+    ];
+    const index = new HybridIndex(embedded);
+    const snapshot = index.toSnapshot();
+    const parsed: unknown = JSON.parse(JSON.stringify(snapshot));
+    const restored = HybridIndex.fromSnapshot(parsed);
+
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) {
+      return;
+    }
+    expect(restored.value.toSnapshot()).toEqual(snapshot);
+    expect(restored.value.searchHybrid("cache", [1, 0, 0], 3)).toEqual(
+      index.searchHybrid("cache", [1, 0, 0], 3),
+    );
+  });
+
+  it("deduplicates chunks by id when reindexing the same document", () => {
+    const index = new HybridIndex([...chunks, ...chunks]);
+    const snapshot = index.toSnapshot();
+
+    expect(snapshot.chunks).toHaveLength(chunks.length);
+    expect(new Set(snapshot.chunks.map((chunk) => chunk.id)).size).toBe(chunks.length);
+  });
+
+  it("rejects a snapshot whose document hashes do not match its chunks", () => {
+    const index = new HybridIndex(chunks);
+    const snapshot = index.toSnapshot();
+    const tampered = {
+      ...snapshot,
+      documents: { ...snapshot.documents, security: "sha256:0000" },
+    };
+
+    const restored = HybridIndex.fromSnapshot(tampered);
+
+    expect(restored.ok).toBe(false);
+    if (!restored.ok) {
+      expect(restored.error.kind).toBe("store");
     }
   });
 });

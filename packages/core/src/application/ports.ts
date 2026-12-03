@@ -6,6 +6,10 @@ export interface InferenceRequest {
   readonly user: string;
   readonly maxTokens?: number;
   readonly temperature?: number;
+  /** Optional JSON Schema forwarded to llama-server as a strict response format. */
+  readonly jsonSchema?: Readonly<Record<string, unknown>>;
+  /** Streaming callback; when present the adapter requests an SSE stream. */
+  readonly onToken?: (token: string) => void;
 }
 
 export interface InferenceCompletion {
@@ -13,6 +17,8 @@ export interface InferenceCompletion {
   readonly tokensIn: number;
   readonly tokensOut: number;
   readonly latencyMs: number;
+  /** Time to first non-empty streamed token; absent for buffered responses. */
+  readonly ttftMs?: number;
 }
 
 export interface InferenceError {

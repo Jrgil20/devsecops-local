@@ -16,8 +16,15 @@ export type { Result } from "./shared/result.js";
 export { SecretScanner } from "./security/SecretScanner.js";
 export type { SecretEntropyConfig, SecretPattern } from "./security/SecretScanner.js";
 export { InjectionGuard } from "./security/InjectionGuard.js";
-export { AuditChain } from "./security/AuditChain.js";
-export type { AuditChainOptions } from "./security/AuditChain.js";
+export {
+  AUDIT_GENESIS,
+  AuditChain,
+  auditPayloadOf,
+  createAuditEntry,
+  hashAuditPayload,
+  verifyAuditEntries,
+} from "./security/AuditChain.js";
+export type { AuditChainOptions, AuditPayload } from "./security/AuditChain.js";
 
 export { ORCHESTRATOR_TOOL, ReviewOrchestrator } from "./application/orchestrator/ReviewOrchestrator.js";
 export type {

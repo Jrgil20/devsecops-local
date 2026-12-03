@@ -14,11 +14,25 @@ const CONFIG: AllowlistConfig = {
       bin: "git",
       args: ["diff", "--no-ext-diff", "--no-color", "--"],
       timeout_ms: 15000,
+      extra_args: "relative-paths",
     },
     "tsc-noemit": {
       bin: "pnpm",
       args: ["exec", "tsc", "--noEmit"],
       timeout_ms: 60000,
+      extra_args: "none",
+    },
+    eslint: {
+      bin: "pnpm",
+      args: ["exec", "eslint", "--max-warnings=0", "."],
+      timeout_ms: 60000,
+      extra_args: "none",
+    },
+    semgrep: {
+      bin: "semgrep",
+      args: ["--config", "security/semgrep.yml", "--error", "--no-git-ignore"],
+      timeout_ms: 60000,
+      extra_args: "none",
     },
   },
 };
@@ -81,6 +95,130 @@ describe("AllowlistPolicy", () => {
     });
 
     expect(decision.allowed).toBe(true);
+  });
+
+  it("denies flags appended after a valid relative-paths prefix", () => {
+    const policy = new AllowlistPolicy(CONFIG);
+
+    const appendedFlags = [
+      ["diff", "--no-ext-diff", "--no-color", "--", "src/index.ts", "--output-file", "leak.txt"],
+      ["diff", "--no-ext-diff", "--no-color", "--", "-c", "core.pager=less"],
+      ["diff", "--no-ext-diff", "--no-color", "--", "--config", "evil.cfg"],
+    ];
+
+    for (const args of appendedFlags) {
+      expectDenied(policy.evaluate({ command: "git-diff", args, cwd: CWD }));
+    }
+  });
+
+  it("denies traversal, absolute paths and NUL bytes after a valid prefix", () => {
+    const policy = new AllowlistPolicy(CONFIG);
+
+    const unsafePaths = [
+      "../outside.txt",
+      "src/../../outside.txt",
+      "src\\..\\..\\outside.txt",
+      "/etc/passwd",
+      "\\etc\\passwd",
+      "C:\\Windows\\system.ini",
+      "src/\0index.ts",
+    ];
+
+    for (const unsafePath of unsafePaths) {
+      expectDenied(
+        policy.evaluate({
+          command: "git-diff",
+          args: ["diff", "--no-ext-diff", "--no-color", "--", unsafePath],
+          cwd: CWD,
+        }),
+      );
+    }
+  });
+
+  it("requires an exact match when extra_args is none", () => {
+    const policy = new AllowlistPolicy(CONFIG);
+
+    const exact = policy.evaluate({
+      command: "tsc-noemit",
+      args: ["exec", "tsc", "--noEmit"],
+      cwd: CWD,
+    });
+    const extra = policy.evaluate({
+      command: "tsc-noemit",
+      args: ["exec", "tsc", "--noEmit", "--outDir", "dist"],
+      cwd: CWD,
+    });
+
+    expect(exact.allowed).toBe(true);
+    expectDenied(extra);
+  });
+
+  it("denies appended flags for every command whose extra_args is none", () => {
+    const policy = new AllowlistPolicy(CONFIG);
+
+    const attempts = [
+      {
+        command: "tsc-noemit",
+        args: ["exec", "tsc", "--noEmit", "--config", "evil.json"],
+      },
+      {
+        command: "eslint",
+        args: ["exec", "eslint", "--max-warnings=0", ".", "--output-file", "leak.txt"],
+      },
+      {
+        command: "eslint",
+        args: ["exec", "eslint", "--max-warnings=0", ".", "-c", "evil.cjs"],
+      },
+      {
+        command: "semgrep",
+        args: ["--config", "security/semgrep.yml", "--error", "--no-git-ignore", "--config", "evil.yml"],
+      },
+    ];
+
+    for (const attempt of attempts) {
+      expectDenied(policy.evaluate({ ...attempt, cwd: CWD }));
+    }
+  });
+
+  it("defaults extra_args to none when the entry omits it", () => {
+    const policy = new AllowlistPolicy({
+      commands: {
+        "tsc-noemit": {
+          bin: "pnpm",
+          args: ["exec", "tsc", "--noEmit"],
+          timeout_ms: 60000,
+        },
+      },
+    });
+
+    const exact = policy.evaluate({
+      command: "tsc-noemit",
+      args: ["exec", "tsc", "--noEmit"],
+      cwd: CWD,
+    });
+    const extra = policy.evaluate({
+      command: "tsc-noemit",
+      args: ["exec", "tsc", "--noEmit", "--pretty", "false"],
+      cwd: CWD,
+    });
+
+    expect(exact.allowed).toBe(true);
+    expectDenied(extra);
+  });
+
+  it("denies an entry with an unrecognized extra_args mode", () => {
+    const policy = new AllowlistPolicy({
+      commands: {
+        broken: {
+          bin: "git",
+          args: ["diff"],
+          timeout_ms: 1000,
+          extra_args: "everything" as never,
+        },
+      },
+    });
+
+    expectDenied(policy.evaluate({ command: "broken", args: ["diff"], cwd: CWD }));
   });
 
   it("rejects extra arguments inserted before or inside the configured prefix", () => {

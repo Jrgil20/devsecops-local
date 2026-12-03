@@ -7,6 +7,8 @@ import type {
   VisionRequest,
 } from "@devsecops/core";
 
+import { sanitizeImageBase64 } from "./imageSanitizer.js";
+
 /**
  * Frontera F3: anything printed inside an image is passive perceptual data.
  * This sentence is never built from request content, so a malicious image
@@ -174,6 +176,11 @@ export class LlamaServerVisionAdapter implements IVisionEngine {
   public async analyze(
     request: VisionRequest,
   ): Promise<Result<VisionObservation, VisionError>> {
+    const sanitized = sanitizeImageBase64(request.imageBase64, request.mimeType);
+    if (!sanitized.ok) {
+      return sanitized;
+    }
+
     const startTime = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -198,7 +205,7 @@ export class LlamaServerVisionAdapter implements IVisionEngine {
                 {
                   type: "image_url",
                   image_url: {
-                    url: `data:${request.mimeType};base64,${request.imageBase64}`,
+                    url: `data:${request.mimeType};base64,${sanitized.value}`,
                   },
                 },
               ],

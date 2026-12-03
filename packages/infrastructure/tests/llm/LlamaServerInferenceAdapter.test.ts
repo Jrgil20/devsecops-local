@@ -91,7 +91,7 @@ describe("LlamaServerInferenceAdapter", () => {
       throw new Error("expected one recorded request");
     }
     const body: unknown = JSON.parse(request.body);
-    expect(body).toMatchObject({ max_tokens: 512, temperature: 0.2 });
+    expect(body).toMatchObject({ max_tokens: 2048, temperature: 0.2 });
   });
 
   it("uses the injected fetch implementation instead of the network", async () => {
@@ -251,5 +251,126 @@ describe("LlamaServerInferenceAdapter", () => {
     }
     expect(result.error.kind).toBe("http");
     expect(result.error.status).toBeUndefined();
+  });
+
+  it("streams SSE deltas through onToken and records ttftMs", async () => {
+    const server = await createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: "hel" } }] })}\n\n`,
+      );
+      response.write(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: "lo" } }] })}\n\n`,
+      );
+      response.write(
+        `data: ${JSON.stringify({
+          choices: [],
+          usage: { prompt_tokens: 5, completion_tokens: 2 },
+        })}\n\n`,
+      );
+      response.end("data: [DONE]\n\n");
+    });
+    const adapter = new LlamaServerInferenceAdapter({
+      baseUrl: server.baseUrl,
+      model: "m",
+    });
+    const tokens: string[] = [];
+
+    const result = await adapter.complete({
+      system: "s",
+      user: "u",
+      onToken: (token) => tokens.push(token),
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected a successful completion");
+    }
+    expect(tokens).toEqual(["hel", "lo"]);
+    expect(result.value.text).toBe("hello");
+    expect(result.value.tokensIn).toBe(5);
+    expect(result.value.tokensOut).toBe(2);
+    expect(result.value.ttftMs).toBeGreaterThanOrEqual(0);
+    expect(result.value.ttftMs).toBeLessThan(5000);
+
+    const request = server.requests[0];
+    if (request === undefined) {
+      throw new Error("expected one recorded request");
+    }
+    const body: unknown = JSON.parse(request.body);
+    expect(body).toMatchObject({ stream: true });
+  });
+
+  it("aborts a stalled SSE stream and reports a timeout", async () => {
+    const server = await createServer((_request, response) => {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write(
+        `data: ${JSON.stringify({ choices: [{ delta: { content: "par" } }] })}\n\n`,
+      );
+      // Intentionally never send [DONE] or close the stream.
+    });
+    const adapter = new LlamaServerInferenceAdapter({
+      baseUrl: server.baseUrl,
+      model: "m",
+      timeoutMs: 50,
+    });
+
+    const startedAt = Date.now();
+    const result = await adapter.complete({
+      system: "s",
+      user: "u",
+      onToken: () => undefined,
+    });
+    const elapsedMs = Date.now() - startedAt;
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("expected a failure");
+    }
+    expect(result.error.kind).toBe("timeout");
+    expect(result.error.message).toContain("50");
+    expect(elapsedMs).toBeLessThan(400);
+  });
+
+  it("forwards a JSON Schema as a strict response format", async () => {
+    const server = await createServer((_request, response) => {
+      jsonResponse(response, 200, {
+        choices: [{ message: { content: '{"findings":[]}' } }],
+        usage: { prompt_tokens: 3, completion_tokens: 2 },
+      });
+    });
+    const adapter = new LlamaServerInferenceAdapter({
+      baseUrl: server.baseUrl,
+      model: "m",
+    });
+    const jsonSchema = {
+      type: "object",
+      properties: { findings: { type: "array" } },
+      required: ["findings"],
+    };
+
+    const result = await adapter.complete({
+      system: "s",
+      user: "u",
+      jsonSchema,
+    });
+
+    expect(result.ok).toBe(true);
+    const request = server.requests[0];
+    if (request === undefined) {
+      throw new Error("expected one recorded request");
+    }
+    const body: unknown = JSON.parse(request.body);
+    expect(body).toMatchObject({
+      stream: false,
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "review_output",
+          strict: true,
+          schema: jsonSchema,
+        },
+      },
+    });
   });
 });

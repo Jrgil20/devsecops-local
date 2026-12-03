@@ -6,7 +6,8 @@ export interface AuditChainOptions {
   readonly now?: () => Date;
 }
 
-interface AuditPayload {
+/** Canonical JSONL payload of one audit entry, before hashing. */
+export interface AuditPayload {
   readonly seq: number;
   readonly ts: string;
   readonly case_id: string;
@@ -17,7 +18,85 @@ interface AuditPayload {
   readonly prev_hash: string;
 }
 
-const GENESIS = "GENESIS";
+export const AUDIT_GENESIS = "GENESIS";
+
+/**
+ * Builds one audit entry with the canonical payload and SHA-256 chain hash.
+ * Pure: the caller supplies the sequence, timestamp and previous hash.
+ */
+export function createAuditEntry(
+  input: AuditEntryInput,
+  seq: number,
+  ts: string,
+  prevHash: string,
+): AuditEntry {
+  const payload: AuditPayload = {
+    seq,
+    ts,
+    case_id: input.caseId,
+    tool: input.tool,
+    args_redacted: input.argsRedacted,
+    result: input.result,
+    decision: input.decision,
+    prev_hash: prevHash,
+  };
+
+  return {
+    seq: payload.seq,
+    ts: payload.ts,
+    caseId: payload.case_id,
+    tool: payload.tool,
+    argsRedacted: payload.args_redacted,
+    result: payload.result,
+    decision: payload.decision,
+    prevHash: payload.prev_hash,
+    hash: hashAuditPayload(payload),
+  };
+}
+
+export function auditPayloadOf(entry: AuditEntry): AuditPayload {
+  return {
+    seq: entry.seq,
+    ts: entry.ts,
+    case_id: entry.caseId,
+    tool: entry.tool,
+    args_redacted: entry.argsRedacted,
+    result: entry.result,
+    decision: entry.decision,
+    prev_hash: entry.prevHash,
+  };
+}
+
+export function hashAuditPayload(payload: AuditPayload): string {
+  const digest = createHash("sha256").update(canonicalJson(payload), "utf8").digest("hex");
+  return `sha256:${digest}`;
+}
+
+/** Recomputes the whole chain from GENESIS; false on any gap or tampering. */
+export function verifyAuditEntries(entries: readonly AuditEntry[]): boolean {
+  let previousHash = AUDIT_GENESIS;
+
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    if (entry === undefined) {
+      return false;
+    }
+
+    if (entry.seq !== index + 1) {
+      return false;
+    }
+    if (entry.prevHash !== previousHash) {
+      return false;
+    }
+    if (entry.hash !== hashAuditPayload(auditPayloadOf(entry))) {
+      return false;
+    }
+
+    previousHash = entry.hash;
+  }
+
+  return true;
+}
 
 /**
  * In-memory append-only audit log whose entries are chained with
@@ -38,75 +117,20 @@ export class AuditChain implements IAuditLog {
 
   async append(input: AuditEntryInput): Promise<AuditEntry> {
     const previous = this.chain[this.chain.length - 1];
-    const payload: AuditPayload = {
-      seq: this.chain.length + 1,
-      ts: this.now().toISOString(),
-      case_id: input.caseId,
-      tool: input.tool,
-      args_redacted: input.argsRedacted,
-      result: input.result,
-      decision: input.decision,
-      prev_hash: previous?.hash ?? GENESIS,
-    };
-
-    const entry: AuditEntry = {
-      seq: payload.seq,
-      ts: payload.ts,
-      caseId: payload.case_id,
-      tool: payload.tool,
-      argsRedacted: payload.args_redacted,
-      result: payload.result,
-      decision: payload.decision,
-      prevHash: payload.prev_hash,
-      hash: hashPayload(payload),
-    };
+    const entry = createAuditEntry(
+      input,
+      this.chain.length + 1,
+      this.now().toISOString(),
+      previous?.hash ?? AUDIT_GENESIS,
+    );
 
     this.chain.push(entry);
     return entry;
   }
 
   async verify(): Promise<boolean> {
-    let previousHash = GENESIS;
-
-    for (let index = 0; index < this.chain.length; index += 1) {
-      const entry = this.chain[index];
-      if (entry === undefined) {
-        return false;
-      }
-
-      if (entry.seq !== index + 1) {
-        return false;
-      }
-      if (entry.prevHash !== previousHash) {
-        return false;
-      }
-      if (entry.hash !== hashPayload(payloadOf(entry))) {
-        return false;
-      }
-
-      previousHash = entry.hash;
-    }
-
-    return true;
+    return verifyAuditEntries(this.chain);
   }
-}
-
-function payloadOf(entry: AuditEntry): AuditPayload {
-  return {
-    seq: entry.seq,
-    ts: entry.ts,
-    case_id: entry.caseId,
-    tool: entry.tool,
-    args_redacted: entry.argsRedacted,
-    result: entry.result,
-    decision: entry.decision,
-    prev_hash: entry.prevHash,
-  };
-}
-
-function hashPayload(payload: AuditPayload): string {
-  const digest = createHash("sha256").update(canonicalJson(payload), "utf8").digest("hex");
-  return `sha256:${digest}`;
 }
 
 function canonicalJson(value: unknown): string {

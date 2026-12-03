@@ -19,6 +19,7 @@
       "bin": "git",
       "args": ["diff", "--no-ext-diff", "--no-color", "--"],
       "timeout_ms": 15000,
+      "extra_args": "relative-paths",
       "network": false,
       "write": false,
       "max_output_bytes": 65536
@@ -27,6 +28,7 @@
       "bin": "pnpm",
       "args": ["exec", "tsc", "--noEmit"],
       "timeout_ms": 60000,
+      "extra_args": "none",
       "network": false,
       "write": false,
       "max_output_bytes": 65536
@@ -35,6 +37,7 @@
       "bin": "pnpm",
       "args": ["exec", "eslint", "--max-warnings=0", "."],
       "timeout_ms": 60000,
+      "extra_args": "none",
       "network": false,
       "write": false,
       "max_output_bytes": 65536
@@ -43,6 +46,7 @@
       "bin": "semgrep",
       "args": ["--config", "security/semgrep.yml", "--error", "--no-git-ignore"],
       "timeout_ms": 60000,
+      "extra_args": "none",
       "network": false,
       "write": false,
       "max_output_bytes": 65536
