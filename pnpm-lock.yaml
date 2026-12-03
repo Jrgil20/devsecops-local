@@ -20,6 +20,24 @@ importers:
 
   packages/core: {}
 
+  packages/infrastructure:
+    dependencies:
+      '@devsecops/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/mcp:
+    dependencies:
+      '@devsecops/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/rag:
+    dependencies:
+      '@devsecops/core':
+        specifier: workspace:*
+        version: link:../core
+
 packages:
 
   '@esbuild/aix-ppc64@0.21.5':
