@@ -4,3 +4,8 @@ models/
 *.safetensors
 download.log
 /download_models.py
+node_modules/
+dist/
+coverage/
+.pnpm-store/
+*.tsbuildinfo
