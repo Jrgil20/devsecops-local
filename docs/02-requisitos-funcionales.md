@@ -1,4 +1,4 @@
-# Requisitos funcionales: DevSecOps Local (nombre provisional)
+# Requisitos funcionales: DevSecOps Local
 
 Cada requisito debe ser verificable, tener prioridad MoSCoW y pertenecer a exactamente una feature. No reutilices IDs retirados.
 

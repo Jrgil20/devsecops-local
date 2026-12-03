@@ -1,4 +1,4 @@
-# Requisitos no funcionales: DevSecOps Local (nombre provisional)
+# Requisitos no funcionales: DevSecOps Local
 
 Incluye solo categorías pertinentes. Toda afirmación de calidad tiene una métrica comprobable; las cifras propuestas se marcan como supuesto.
 
@@ -14,8 +14,8 @@ Incluye solo categorías pertinentes. Toda afirmación de calidad tiene una mét
 ### RNF-002 — Rendimiento: latencia de revisión
 - **Categoría:** rendimiento
 - **Requisito:** La revisión de un diff pequeño debe completarse dentro de un tiempo usable en vivo.
-- **Métrica y umbral:** p95 ≤ 90 s para un diff de ≤ 300 líneas con un usuario; primer token ≤ 5 s; medido en el DGX Spark con el modelo Q4_K_M.
-- **Verificación:** Tres corridas sobre el caso de demo y reporte con latencias individuales y p95.
+- **Métrica y umbral:** p95 ≤ 90 s y p50 ≤ 60 s para un diff de ≤ 300 líneas con un usuario; primer token ≤ 5 s; medido en el DGX Spark con el modelo Q4_K_M.
+- **Verificación:** Tres corridas sobre el caso de demo y reporte con latencias individuales, p50 y p95.
 - **Supuesto:** Sí — umbral propuesto según la experiencia de Edge Clean Copilot en el Spark.
 
 ### RNF-003 — Calidad: detección de defectos sembrados
@@ -28,8 +28,8 @@ Incluye solo categorías pertinentes. Toda afirmación de calidad tiene una mét
 ### RNF-004 — Fidelidad: citas del RAG
 - **Categoría:** calidad
 - **Requisito:** Toda cita del reporte debe resolver a un fragmento real del corpus indexado.
-- **Métrica y umbral:** 100 % de citas resolubles; 0 citas inventadas en 30 consultas de verificación.
-- **Verificación:** Script que resuelve cada cita a `(documento, sección, chunk_id)` y falla ante cualquier cita inexistente.
+- **Métrica y umbral:** 100 % de citas resolubles; 0 citas inventadas en 30 consultas de verificación; Hit Rate@k ≥ 0,80 sobre el golden set.
+- **Verificación:** Script que resuelve cada cita a `(documento, sección, chunk_id)`, falla ante cualquier cita inexistente y mide Hit Rate@k por separado.
 - **Supuesto:** No
 
 ### RNF-005 — Formato: esquema de severidad
@@ -56,8 +56,8 @@ Incluye solo categorías pertinentes. Toda afirmación de calidad tiene una mét
 ### RNF-008 — Auditoría: trazabilidad de herramientas
 - **Categoría:** seguridad
 - **Requisito:** Toda llamada a herramienta y toda decisión de bloqueo debe quedar registrada de forma append-only.
-- **Métrica y umbral:** 100 % de tool calls registradas con timestamp, herramienta, argumentos redactados, resultado y decisión; retención local ≥ 30 días.
-- **Verificación:** Inspección del log tras una revisión completa y prueba de que no se puede reescribir una entrada.
+- **Métrica y umbral:** 100 % de tool calls registradas con timestamp, herramienta, argumentos redactados, resultado y decisión; retención local ≥ 30 días; cada entrada incluye el hash de la anterior.
+- **Verificación:** Inspección del log tras una revisión completa y recómputo de la cadena de hashes; alterar cualquier entrada rompe la verificación.
 - **Supuesto:** Sí — retención propuesta.
 
 ### RNF-009 — Operación: arranque reproducible
@@ -86,4 +86,11 @@ Incluye solo categorías pertinentes. Toda afirmación de calidad tiene una mét
 - **Requisito:** Cada reporte debe poder reproducirse a partir de los insumos y la configuración usados.
 - **Métrica y umbral:** 100 % de reportes incluyen hash del diff, hash del corpus y versión de modelo y configuración.
 - **Verificación:** Revisión del JSON exportado y regeneración de un reporte a partir de los hashes.
+- **Supuesto:** No
+
+### RNF-013 — Exposición de red y acceso
+- **Categoría:** seguridad
+- **Requisito:** Los servicios del proyecto deben escuchar solo en loopback y el acceso remoto debe canalizarse por túnel SSH.
+- **Métrica y umbral:** 0 servicios escuchando en `0.0.0.0`; `ss -ltn` muestra únicamente `127.0.0.1` para los puertos del proyecto.
+- **Verificación:** `ss -ltn` en el Spark y conexión remota mediante `ssh -L`.
 - **Supuesto:** No

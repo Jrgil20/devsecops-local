@@ -1,0 +1,6 @@
+# Model weights and local runtime artifacts (never commit)
+models/
+*.gguf
+*.safetensors
+download.log
+/download_models.py

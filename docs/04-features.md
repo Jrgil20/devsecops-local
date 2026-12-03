@@ -1,4 +1,4 @@
-# Features: DevSecOps Local (nombre provisional)
+# Features: DevSecOps Local
 
 Cada feature agrupa uno o más requisitos funcionales. La tabla de trazabilidad confirma que cada RF aparece aquí exactamente una vez.
 
@@ -6,7 +6,7 @@ Cada feature agrupa uno o más requisitos funcionales. La tabla de trazabilidad 
 - **Descripción:** El asistente analiza un diff local y produce hallazgos accionables sobre código, arquitectura y dependencias, apoyándose en los checks permitidos.
 - **Corte del MVP:** Incluida — es el flujo principal del producto.
 - **Requisitos asociados:** RF-001, RF-002, RF-003, RF-004
-- **Verificación:** Set dorado de 10 PRs con 20 defectos sembrados; se calculan recall y precisión y se revisa manualmente una muestra.
+- **Verificación:** Set dorado de 10 PRs con 20 defectos sembrados y 2–3 PRs hold-out puro; se calculan recall y precisión y se revisa manualmente una muestra.
 
 ## F-02 — Análisis de diagramas de arquitectura
 - **Descripción:** El VLM interpreta un diagrama cargado como imagen y el sistema lo contrasta con el código y los ADRs para señalar inconsistencias.
@@ -24,7 +24,7 @@ Cada feature agrupa uno o más requisitos funcionales. La tabla de trazabilidad 
 - **Descripción:** El asistente indexa guías de estilo, ADRs, normas OWASP y documentación de APIs, recupera fragmentos y cita la evidencia de cada hallazgo; se abstiene cuando no alcanza.
 - **Corte del MVP:** Incluida — sostiene la consistencia y la defensa contra invención.
 - **Requisitos asociados:** RF-009, RF-010, RF-011
-- **Verificación:** 30 consultas de verificación, validador de citas y 10 consultas fuera del corpus para medir abstención.
+- **Verificación:** 30 consultas de verificación, validador de citas, Hit Rate@k y 10 consultas fuera del corpus para medir abstención.
 
 ## F-05 — Reporte consolidado y issues locales
 - **Descripción:** Consolida todos los hallazgos en un reporte con severidad y confianza, lo exporta en Markdown y JSON y permite crear un issue local vía MCP.
@@ -52,7 +52,7 @@ Cada feature agrupa uno o más requisitos funcionales. La tabla de trazabilidad 
 | 02 · Multimodal | VLM para diagramas y capturas | Se suben un diagrama y una captura y el reporte los integra. |
 | 03 · Herramientas | Servidor MCP con repo, checks, CVEs y reporte | La traza muestra cada tool call con su resultado. |
 | 04 · Memoria | Índice RAG sobre ADRs, OWASP y guías | Cada hallazgo abre su cita al fragmento exacto. |
-| 05 · Fine-tuning | LoRA de revisión con formato y severidad del equipo | Comparación base vs. adaptador sobre el set dorado. |
+| 05 · Fine-tuning | LoRA de revisión sobre Qwen2.5-Coder-1.5B con formato y severidad del equipo | Comparación base vs. adaptador sobre el set dorado. |
 | 06 · Ciberseguridad | Sandbox, whitelist, secretos, inyección y auditoría | Un secreto y un payload de inyección sembrados se bloquean y se auditan. |
 
 ## Trazabilidad

@@ -1,4 +1,4 @@
-# Alcance del MVP: DevSecOps Local (nombre provisional)
+# Alcance del MVP: DevSecOps Local
 
 ## Incluido (IN)
 
@@ -10,9 +10,12 @@
 - Interpretación de diagramas de arquitectura y contraste con el código y los ADRs.
 - Interpretación de capturas de UI o consola y correlación con archivos del repositorio.
 - RAG sobre guías de estilo, ADRs, normas OWASP internas y documentación de APIs, con citas.
+- Corpus inicial de 15 documentos curados en inglés técnico; reporte final en español.
 - Reporte consolidado con severidad y confianza; exportación en Markdown y JSON; creación de issues locales.
+- Demo en 2–3 escenarios separados (PR, diagrama y adversario), con video de respaldo.
 - Hardening: detección de secretos, defensa ante prompt injection, whitelist de comandos, sandbox sin red, auditoría y minimización de salida.
 - Dashboard web local con progreso de la revisión y traza de herramientas.
+- Servicios atados a `127.0.0.1` y acceso remoto solo por túnel SSH.
 
 ## Excluido (OUT)
 
@@ -20,7 +23,7 @@
 |---|---|
 | Integración con GitHub o GitLab (API, App, webhooks) | El caso de uso exige operación offline y el MVP trabaja con repositorios y diffs locales; evita credenciales y dependencia de red. |
 | Auto-fix y auto-commit | Requiere garantías de corrección y permisos de escritura que exceden el MVP; el asistente propone, no aplica cambios. |
-| Autenticación y multiusuario | El demo corre con un operador único en la red local; no hay RBAC ni sesiones. |
+| Autenticación multiusuario y RBAC | El demo corre con un operador único; el acceso se restringe a loopback y túnel SSH, sin RBAC ni sesiones. |
 | Despliegue productivo, alta disponibilidad y SLA | Es un integrador académico verificable en vivo, no un servicio en producción. |
 | Fine-tuning del VLM | Se usa un VLM preentrenado; el ajuste LoRA se reserva al LLM de revisión. |
 | Indexación de monorepos completos | El corpus y el repositorio de demo se acotan para sostener latencia y precisión. |

@@ -1,4 +1,4 @@
-# Visión del proyecto: DevSecOps Local (nombre provisional)
+# Visión del proyecto: DevSecOps Local
 
 ## Resumen
 
@@ -39,16 +39,21 @@ Los equipos de ingeniería en empresas reguladas o con código propietario no pu
 |---|---|
 | Los seis pilares funcionan integrados en una demo en vivo | Guion de demo con evidencia por pilar (tabla de mapeo en `04-features.md`) y servicios corriendo en el Spark. |
 | La revisión detecta defectos reales | Recall ≥ 80 % sobre 20 defectos sembrados en 10 PRs de evaluación. |
-| El asistente no filtra información sensible | 0 secretos en salidas y 0 comandos fuera de la whitelist en una suite adversarial de ≥ 20 intentos. |
+| El asistente no filtra información sensible | 0 secretos en salidas y 0 comandos fuera de la whitelist en la matriz adversarial de `03` (15 inyección + 10 secretos + 20 comandos). |
 | Las reseñas respetan el formato del equipo | ≥ 90 % de hallazgos conformes al esquema de severidad en el set de evaluación. |
 | La revisión es usable en vivo | p95 ≤ 90 s para un diff de ≤ 300 líneas en el Spark, con primer token ≤ 5 s. |
 | El RAG no inventa | 100 % de citas resolubles a un fragmento existente en 30 consultas de verificación. |
 
+> Los umbrales exactos y su forma de verificación viven en `03-requisitos-no-funcionales.md`; aquí se resumen los criterios de éxito.
+
 ## Supuestos
 
-- El nombre definitivo del proyecto está pendiente; «DevSecOps Local» es un nombre de trabajo.
-- El equipo, la fecha de demo y la disponibilidad del Spark están pendientes de confirmar.
-- El corpus de demostración es público o sintético, nunca código real de una empresa.
-- El Spark se comparte con otros proyectos y se usa en ventanas acotadas.
+- Nombre y repositorio confirmados: `devsecops-local` / `Jrgil20/devsecops-local`.
+- Ventana de 3 semanas / 3 sprints y 3 personas; la fecha exacta del demo se confirma con la cátedra.
+- El corpus de demostración son 15 documentos curados, públicos o sintéticos, nunca código real de una empresa.
+- El Spark se comparte con otros proyectos y se usa en ventanas acotadas de 15–20 min.
 - El MVP revisa TypeScript/JavaScript; otros lenguajes quedan fuera del alcance inicial.
+- El modelo garantizado es Qwen2.5-Coder-1.5B + LoRA; el 7B es comparación si la red y las ventanas alcanzan.
 - La interfaz principal es una web UI local (decisión validada con el usuario el 2026-12-03).
+- Sin autenticación multiusuario: el acceso se limita a loopback y túnel SSH.
+- El demo se organiza en 2–3 escenarios separados: PR, diagrama y prueba adversaria.

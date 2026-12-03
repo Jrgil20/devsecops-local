@@ -1,22 +1,38 @@
 # Decisiones del proyecto
 
-Registro de las decisiones tomadas durante la definición. Las que siguen abiertas se marcan como pendientes y no bloquean la documentación fundacional.
+Registro de las decisiones tomadas durante la definición. Las que siguen abiertas se marcan como pendientes y no bloquean el arranque del sprint 1.
 
 | ID | Decisión | Estado | Evidencia |
 |---|---|---|---|
 | D-01 | Idea seleccionada: Opción 6 — Asistente de Ingeniería de Software y Revisión de Arquitectura (DevSecOps Local). | Confirmada | Brief del usuario, 2026-12-03. |
 | D-02 | Interfaz principal: web UI local con carga de repo, diff e imágenes y reporte navegable. | Confirmada | Respuesta del usuario al checkpoint, 2026-12-03. |
-| D-03 | Reutilizar de Edge Clean Copilot el pipeline (recetas LoRA, GGUF, `llama-server`, CLI hexagonal, mock y evaluación), no el adaptador ya entrenado. | Confirmada | Brief del usuario y alcance de `05-stack-sugerido.md`. |
-| D-04 | Entrada de casos desde repositorios y diffs locales; sin API de GitHub/GitLab en el MVP. | Provisional | Supuesto A3 de la visión; coherente con la restricción de privacidad. |
-| D-05 | Modelo de revisión Qwen2.5-Coder-7B-Instruct + LoRA; VLM Qwen2.5-VL-7B-Instruct como opción principal. | Provisional | `05-stack-sugerido.md`; pendiente de validar en el Spark. |
-| D-06 | Puertos propuestos: 8087 (LLM), 8088 (VLM), 8089 (embeddings), 8091 (UI). | Pendiente | Confirmar contra los servicios del clúster; ECC usa 8085/8086. |
-| D-07 | Stack del MVP: TypeScript hexagonal para el producto y Python solo para entrenamiento y evaluación. | Provisional | Convenciones de ECC y `05-stack-sugerido.md`. |
-| D-08 | Corpus de demo público o sintético; nunca código real de una empresa. | Provisional | Supuesto de la visión. |
-| D-09 | Nombre de trabajo y repositorio: `DevSecOps Local` / `Jrgil20/devsecops-local` (renombrable si cambia el nombre definitivo). | Provisional | Repositorio creado el 2026-12-03. |
-| D-10 | Copia en el Spark: `~/devsecops-local` en `dgx-spark` (`ucab-spark1`), clon de `main`. | Confirmada | Verificado el 2026-12-03 con un clone limpio de `main`. |
+| D-03 | Reutilizar de Edge Clean Copilot el pipeline (recetas LoRA, GGUF, `llama-server`, CLI hexagonal, mock y evaluación), no el adaptador ya entrenado. | Confirmada | Brief del usuario y `06-plan-de-trabajo.md`. |
+| D-04 | Entrada de casos desde repositorios y diffs locales; sin API de GitHub/GitLab en el MVP. | Confirmada | Respuesta #5, 2026-12-03. |
+| D-05 | Modelo garantizado: Qwen2.5-Coder-1.5B-Instruct + LoRA (base cacheada). Qwen2.5-Coder-7B se usa como comparación si la descarga y las ventanas alcanzan. | Confirmada | Respuestas #13 y #15; red medida a ~1,66 MB/s. |
+| D-06 | VLM: Gemma 3 4B-it Q8_0 + `mmproj` ya presentes en el Spark. Qwen2.5-VL-7B solo si se descarga y aporta una mejora medida. | Confirmada | Respuesta #14; inventario del Spark, 2026-12-03. |
+| D-07 | Embeddings: bge-m3 F16 GGUF servido por `llama-server`; índice híbrido BM25 + `sqlite-vec`. | Confirmada | Respuesta #21 y `05-stack-sugerido.md`. |
+| D-08 | Modelo maestro del dataset sintético: Qwen3-Coder-30B servido en `127.0.0.1:8080` del laboratorio. | Confirmada | Respuesta #17; endpoint verificado el 2026-12-03. |
+| D-09 | Nombre y repositorio: `devsecops-local` / `Jrgil20/devsecops-local` (público). | Confirmada | Respuestas #33 y #34. |
+| D-10 | Copia en el Spark: `~/devsecops-local` en `dgx-spark` (`ucab-spark1`, 192.168.6.35, host `spark-0fbc`). | Confirmada | Verificado el 2026-12-03. |
+| D-11 | Acceso: servicios en `127.0.0.1` y acceso remoto por túnel SSH; sin RBAC ni multiusuario. | Confirmada | Respuestas #22 y #29; RNF-013. |
+| D-12 | Auditoría: JSONL append-only con SHA-256 encadenado y verificación de la cadena. | Confirmada | Respuesta #25; RNF-008. |
+| D-13 | Sandbox: Docker `--network none`, montaje `:ro`, usuario no root y límites de CPU/memoria/tiempo. | Confirmada | Respuesta #22. |
+| D-14 | Whitelist MCP: `git diff`, `tsc --noEmit`, `eslint` y `semgrep`, versionada en `mcp-allowlist.json`. | Confirmada | Respuestas #23. |
+| D-15 | Demo: 2–3 escenarios separados (PR, diagrama, adversario), con video de respaldo y ejecución local de emergencia. | Confirmada | Respuestas #1, #2 y #32. |
+| D-16 | Repo y lenguaje de demo: sintético, TypeScript/JavaScript, sin datos de clientes ni PII. | Confirmada | Respuestas #3, #4 y #12. |
+| D-17 | Corpus: 15 documentos curados en inglés técnico; reporte final en español. | Confirmada | Respuestas #7, #8 y #9. |
+| D-18 | Dataset LoRA: 5–10 reseñas reales + 150–300 sintéticas, con 2–3 PRs hold-out puro. | Confirmada | Respuestas #10, #11 y #18. |
+| D-19 | Ventana: 3 semanas / 3 sprints, 3 personas; roles por frente (MCP/seguridad, RAG/LoRA, VLM/UI). | Confirmada | Respuestas #27 y #28; asignación exacta pendiente del grupo. |
+| D-20 | Umbrales: recall ≥ 80 %, precisión ≥ 70 %, p95 ≤ 90 s, formato ≥ 90 %, Hit Rate@k y tasa de bloqueo. | Confirmada | Respuestas #19 y #21. |
+| D-21 | Comparación Base vs. LoRA obligatoria, con las mismas métricas sobre el golden set. | Confirmada | Respuesta #20. |
+| D-22 | Entrega: repo público, `docker compose`, demo en vivo, video de respaldo e informe técnico. | Confirmada | Respuestas #33, #35 y #36. |
+| D-23 | Puertos: 8087 LLM, 8088 VLM, 8089 embeddings, 8091 UI; verificar con `ss` antes de cada corrida. | Confirmada | `ss -ltn` del 2026-12-03: 8080 y 8090 ocupados; 8087–8089 y 8091 libres. |
 
 ## Preguntas abiertas
 
-- ¿Equipo, roles y fecha de demo?
-- ¿Ruta y usuario del Spark donde vivirá la copia del proyecto? — Resuelto: `~/devsecops-local` en `dgx-spark`.
-- ¿Tamaño y origen del corpus real de ADRs y guías para el LoRA y el RAG?
+- **#6 — Reutilización de Lab 5:** validar con el profesor si se puede reutilizar el esqueleto de transporte MCP y chunking; el dominio, el corpus, el dataset y las defensas se escriben desde cero.
+- **#15 — Ventanas de GPU:** confirmar con el laboratorio la reserva de 3–4 ventanas de 15–20 min.
+- **#21 — Métricas de rúbrica:** confirmar si exige métricas adicionales además de Hit Rate@k, bloqueo y latencia p50/p95.
+- **#28 — Roles:** confirmar la cantidad real de integrantes y el reparto de los tres frentes.
+- **#31 — Exclusividad de GPU:** confirmar si hay ventana dedicada o solo GPU compartida.
+- **#36 — Formato de entrega:** confirmar en Canvas/Módulo 7 si basta `docker compose` + demo + video o exigen otro artefacto.
