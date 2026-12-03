@@ -1,0 +1,33 @@
+# LoRA recipe: Qwen2.5-Coder-1.5B-Instruct for local PR/architecture review.
+# Pillar 05 (LoRA). Keys follow the Edge Clean Copilot recipe schema.
+model_id: "Qwen/Qwen2.5-Coder-1.5B-Instruct"
+architecture_family: "qwen2"
+description: "Local review assistant: JSON findings over untrusted repository context, offline."
+
+# LoRA adapter
+r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+bias: "none"
+target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+# Training schedule (one bounded Spark window)
+num_train_epochs: 3
+learning_rate: 2.0e-4
+batch_size: 2
+grad_accum_steps: 4
+warmup_ratio: 0.05
+weight_decay: 0.01
+max_seq_len: 2048
+max_time_minutes: 15
+
+# Prompt formatting and packaging
+response_template: "<|im_start|>assistant\n"
+recommended_quant: "Q4_K_M"

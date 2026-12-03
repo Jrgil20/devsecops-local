@@ -9,3 +9,5 @@ dist/
 coverage/
 .pnpm-store/
 *.tsbuildinfo
+__pycache__/
+*.pyc
