@@ -29,6 +29,8 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-23 | Puertos: 8087 LLM, 8088 VLM, 8089 embeddings, 8091 UI; verificar con `ss` antes de cada corrida. | Confirmada | `ss -ltn` del 2026-12-03: 8080 y 8090 ocupados; 8087–8089 y 8091 libres. |
 | D-24 | Toolchain del Spark: Node 22.23.5 + pnpm 9.15.9 user-local en `.tools/node`, activado con `source scripts/env.sh`; sin sudo ni instalación global. | Confirmada | Instalado y verificado el 2026-12-03 en `dgx-spark`. |
 | D-25 | VLM: las relaciones se consultan de a una y el estilo de línea se valida con una sonda aislada; una enumeración compuesta no se acepta como evidencia. | Confirmada | Smoke test del 2026-12-03: acertó 5/5 componentes y falló una flecha punteada en la consulta compuesta. |
+| D-26 | Contexto de inferencia: `-c 32768` para el LLM de revisión (flujo con esquemas de herramientas) y `-c 8192` para el VLM. | Confirmada | `inference-security-hardening`, procedimiento C; evita el agotamiento de contexto en agentes. |
+| D-27 | Bases de seguridad creadas y versionadas: `docs/07-seguridad.md` + `security/` (allowlist, secret patterns, 15 payloads, audit policy). | Confirmada | Commit del 2026-12-03; checklist del skill `inference-security-hardening`. |
 
 ## Preguntas abiertas
 

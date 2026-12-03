@@ -45,6 +45,7 @@ Medición del VLM (2026-12-03): Gemma 3 4B + `mmproj` cargó en ~1 s; un diagram
 
 | Frente | Entregable | Verificación |
 |---|---|---|
+| Seguridad base | Threat model, allowlist, patrones de secretos, 15 payloads y auditoría con hash chain ya versionados | `07-seguridad.md` y `security/README.md` |
 | Monorepo | `pnpm` workspaces: `core`, `mcp`, `web`, `shared`, `eval` | `pnpm install` y `pnpm test` en limpio |
 | Núcleo hexagonal | Entidades (`ReviewCase`, `Finding`, `Severity`, `Evidence`, `ToolCall`, `Policy`), puertos y `Result<T, E>` | 0 imports de `domain`/`application` hacia `infrastructure`; 0 `any` |
 | Ingesta | Lector de repo con guardas de ruta, parser de diff y selección de archivos | Casos válidos e inválidos cubiertos |

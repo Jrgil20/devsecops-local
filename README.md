@@ -10,8 +10,11 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [Requisitos no funcionales](./docs/03-requisitos-no-funcionales.md)
 - [Features y mapeo a los seis pilares](./docs/04-features.md)
 - [Stack sugerido](./docs/05-stack-sugerido.md)
+- [Plan de trabajo](./docs/06-plan-de-trabajo.md)
+- [Seguridad del asistente](./docs/07-seguridad.md)
 - [Decisiones del proyecto](./docs/decisions.md)
 - [Requisitos del curso](./docs/requirements.md)
+- [Base de seguridad](./security/README.md) — allowlist, patrones de secretos, payloads y auditoría
 
 ## Estado
 

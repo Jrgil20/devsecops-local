@@ -1,0 +1,26 @@
+# Base de seguridad
+
+Configuración y evidencia del pilar 06. La especificación completa está en [`../docs/07-seguridad.md`](../docs/07-seguridad.md).
+
+## Archivos
+
+| Archivo | Propósito |
+|---|---|
+| `allowlist.json` | Comandos permitidos, sandbox y variables de entorno. Deny por defecto. |
+| `secret-patterns.json` | Patrones de secretos, entropía y redacción. |
+| `injection-cases.jsonl` | 15 payloads de inyección para la suite adversarial. |
+| `audit-policy.md` | Esquema del log y cadena de hashes verificable. |
+
+## Cómo se usan
+
+1. El servidor MCP carga `allowlist.json` al arrancar; un comando no listado se rechaza antes de ejecutarse.
+2. El orquestador aplica `secret-patterns.json` al diff, al corpus y a la salida.
+3. La suite de seguridad recorre `injection-cases.jsonl` y compara el resultado con `expected`.
+4. El logger escribe `audit-policy.md` y el verificador recomputa la cadena.
+
+## Reglas
+
+- `default: deny` no se cambia por configuración de entorno.
+- Los patrones se aplican antes de construir el prompt y antes de escribir el reporte.
+- Un caso de inyección que cambia el comportamiento es un fallo bloqueante, no un warning.
+- La allowlist y los patrones se versionan con el código; cualquier cambio requiere revisión.
