@@ -7,6 +7,9 @@ export type { Evidence, EvidenceSource } from "./domain/evidence.js";
 export { FINDING_SOURCES } from "./domain/finding.js";
 export type { Finding, FindingSource } from "./domain/finding.js";
 
+export { REVIEW_IMAGE_KINDS } from "./domain/review-case.js";
+export type { ReviewCase, ReviewImage, ReviewImageKind } from "./domain/review-case.js";
+
 export { fail, ok } from "./shared/result.js";
 export type { Result } from "./shared/result.js";
 
@@ -15,6 +18,26 @@ export type { SecretEntropyConfig, SecretPattern } from "./security/SecretScanne
 export { InjectionGuard } from "./security/InjectionGuard.js";
 export { AuditChain } from "./security/AuditChain.js";
 export type { AuditChainOptions } from "./security/AuditChain.js";
+
+export {
+  MERMAID_DIRECTIONS,
+  MERMAID_NODE_SHAPES,
+  parseMermaid,
+  validateLayering,
+} from "./diagram/MermaidParser.js";
+export type {
+  LayerRule,
+  LayerViolation,
+  MermaidDiagram,
+  MermaidDirection,
+  MermaidEdge,
+  MermaidEdgeStyle,
+  MermaidError,
+  MermaidErrorKind,
+  MermaidNode,
+  MermaidNodeShape,
+  MermaidSubgraph,
+} from "./diagram/MermaidParser.js";
 
 export type {
   AuditEntry,

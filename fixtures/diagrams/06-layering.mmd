@@ -1,0 +1,24 @@
+flowchart LR
+    %% Clean Architecture layers exercised by validateLayering
+    subgraph domain [Domain]
+        entity[Entity]
+    end
+    subgraph application [Application]
+        useCase[Use case]
+    end
+    subgraph infrastructure [Infrastructure]
+        repository[Repository]
+    end
+
+    entity --> useCase
+    useCase --> entity
+    useCase -.-> repository
+    entity ==> repository
+
+    classDef ignored fill:#fff,stroke:#999
+    class entity domain
+    class useCase application
+    class repository infrastructure
+    style entity fill:#eef
+    linkStyle 0 stroke:#ccc
+    click entity callback
