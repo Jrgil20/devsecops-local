@@ -12,6 +12,7 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [Stack sugerido](./docs/05-stack-sugerido.md)
 - [Plan de trabajo](./docs/06-plan-de-trabajo.md)
 - [Seguridad del asistente](./docs/07-seguridad.md)
+- [Estado de implementación](./docs/08-estado-implementacion.md)
 - [Decisiones del proyecto](./docs/decisions.md)
 - [Requisitos del curso](./docs/requirements.md)
 - [Base de seguridad](./security/README.md) — allowlist, patrones de secretos, payloads y auditoría
@@ -23,8 +24,8 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [x] Documentación fundacional (visión, alcance, RF, RNF, features, stack, plan)
 - [x] Bases de seguridad (threat model, allowlist, patrones de secretos, auditoría)
 - [x] Repositorio propio y esqueleto del monorepo
-- [ ] Implementación y verificación de los seis pilares
-- [ ] Demo en vivo sobre el DGX Spark
+- [x] Seis vertientes con adaptadores, tests y mediciones en el Spark
+- [ ] Orquestador, UI y demo end-to-end sobre el DGX Spark
 
 ## Relacionado
 

@@ -2,6 +2,8 @@
 
 Plan de ejecución del MVP documentado en `00-vision.md` a `05-stack-sugerido.md`. El stack no se replantea: se reutiliza el de Edge Clean Copilot (TypeScript hexagonal, `pnpm`, `llama.cpp`/GGUF, LoRA, Vitest y Python solo para entrenamiento y evaluación). La ventana real es de **3 semanas / 3 sprints**, confirmada por el usuario el 2026-12-03.
 
+> Estado real al 2026-12-03: seis vertientes con 167 tests TypeScript y 19 Python; mediciones y pendientes en `08-estado-implementacion.md`.
+
 ## Supuestos del plan
 
 - 3 semanas, 3 sprints semanales y 3 personas con dedicación parcial.
