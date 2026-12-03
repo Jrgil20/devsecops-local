@@ -11,7 +11,7 @@
 - Cámara como entrada opcional de laboratorio, nunca como caso principal del demo.
 - Interpretación de capturas de UI o consola y correlación con archivos del repositorio.
 - RAG sobre guías de estilo, ADRs, normas OWASP internas y documentación de APIs, con citas.
-- Corpus inicial de 15 documentos curados en inglés técnico; reporte final en español.
+- Corpus inicial de 17 documentos curados en inglés técnico; reporte final en español.
 - Reporte consolidado con severidad y confianza; exportación en Markdown y JSON; creación de issues locales.
 - Demo en 2–3 escenarios separados (PR, diagrama y adversario), con video de respaldo.
 - Hardening: detección de secretos, defensa ante prompt injection, whitelist de comandos, sandbox sin red, auditoría y minimización de salida.

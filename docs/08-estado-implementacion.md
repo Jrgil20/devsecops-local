@@ -10,13 +10,15 @@ Registro de lo construido al 2026-12-03. Es una foto del código y de las medici
 | 01 · LLM | `packages/infrastructure/src/llm` | 13 | Adaptador `llama-server` + mock |
 | 02 · VLM | `packages/infrastructure/src/vision` | 10 | Adaptador multimodal + mock + frontera de dato pasivo |
 | 03 · MCP | `packages/mcp` | 53 | Allowlist, path guard y 5 tools con esquema |
+| Sandbox | `packages/mcp/src/sandbox` | 22 | Docker sin red, `:ro`, no root y límites |
 | 04 · RAG | `packages/rag` + `packages/infrastructure/src/embeddings` | 21 + 7 | Chunking, índice híbrido, citas y bge-m3 |
 | 05 · LoRA | `training/` | 19 (Python) | Validador, split por prompt y receta 1.5B |
 | 06 · Seguridad | `packages/core/src/security` | 59 | Secretos, inyección y cadena de auditoría |
 | 07 · Mermaid | `packages/core/src/diagram` | 37 | Parser determinista, 6 fixtures y validación de capas |
-| Orquestador | `packages/core/src/application/orchestrator` | En curso | Une secretos, RAG, prompt hardening, LLM y auditoría |
+| Orquestador | `packages/core/src/application/orchestrator` | 10 | Une secretos, RAG, prompt hardening, LLM y auditoría |
+| Corpus | `corpus/` | 5 (Python) | 17 documentos y validador |
 
-**Total TypeScript: 204 tests. Python: 19 tests.** `pnpm test` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
+**Total TypeScript: 236 tests. Python: 24 tests.** `pnpm test` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
 
 ## Mapa de paquetes
 
@@ -28,6 +30,7 @@ proyecto/
 │   ├── mcp/             # política de comandos, rutas y tools
 │   └── rag/             # chunking, índice híbrido y citas
 ├── training/            # dataset, split y receta LoRA (Python stdlib)
+├── corpus/              # 17 documentos: ADR, arquitectura, estilo, OWASP y API
 ├── security/            # allowlist, patrones, payloads y auditoría
 ├── fixtures/diagrams/   # ejemplos Mermaid con fuente citada
 ├── scripts/             # env.sh, descarga de modelos y smoke RAG
@@ -52,6 +55,9 @@ proyecto/
 | 05 · LoRA | Validador ChatML con revisión JSON y severidades; split 80/20 por prompt con seed 42; receta Qwen2.5-Coder-1.5B con LoRA r=16/alpha=32 y `max_time_minutes=15`. |
 | 06 · Seguridad | `SecretScanner` con 10 patrones + entropía; `InjectionGuard` con delimitadores, stripping de tokens y detección de 15 payloads; `AuditChain` SHA-256 con `prevHash` y verificación. |
 | 07 · Mermaid | Parser de `flowchart`/`graph`, formas de nodo, estilos de flecha, subgrafos y validación de capas; 6 fixtures con fuente citada. |
+| Sandbox | `DockerSandbox` con argv endurecido (`--network none`, `--read-only`, `:ro`, `--user 65534:65534`, límites) y `DryRunSandbox` determinista. |
+| Orquestador | `ReviewOrchestrator`: secreto → redacción → RAG → prompt con delimitadores → LLM → JSON validado → severidad ordenada → auditoría. |
+| Corpus | 17 documentos (5 ADR, 4 arquitectura, 2 estilo, 4 OWASP, 2 API) con frontmatter, fuente y validador. |
 
 ## Mediciones en el Spark
 
@@ -80,6 +86,8 @@ pnpm install
 pnpm -r build
 pnpm test
 python3 -m unittest discover -s training/tests
+python3 corpus/validate_corpus.py
+python3 -m unittest discover -s corpus/tests
 ```
 
 En el Spark:
@@ -102,11 +110,9 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 
 | Pendiente | Estado |
 |---|---|
-| Orquestador que una las vertientes | En curso (subagente) |
 | UI web (F-07) | No iniciada |
-| Corpus de 15 documentos | Semilla de 3 documentos usada en el smoke |
 | Dataset LoRA (5–10 reales + 150–300 sintéticas) | No generado |
-| Descarga del 7B GGUF | En curso (~1,4 GB de 4,7 GB) |
+| Descarga del 7B GGUF | En curso (~2,8 GB de 4,68 GB) |
 | Verificación de RNF y suite adversarial completa | Pendiente de integración |
 | Demo de los 6 pilares | Pendiente |
 
@@ -114,5 +120,5 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 
 - El VLM de 4B invierte relaciones compuestas; Mermaid elimina ese riesgo en el camino primario.
 - La red a ~1,66 MB/s condiciona el 7B; el 1.5B es el camino garantizado.
-- Las vertientes están probadas por separado; falta el orquestador que las conecte y la UI.
-- La suite adversarial completa (45 casos) se ejecuta cuando el orquestador exista.
+- El orquestador está probado con fakes; falta la integración real con `llama-server`, el corpus indexado y la UI.
+- La suite adversarial completa (45 casos) se ejecuta cuando la UI y el orquestador estén conectados de punta a punta.

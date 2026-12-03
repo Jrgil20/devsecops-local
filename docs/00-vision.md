@@ -50,7 +50,7 @@ Los equipos de ingeniería en empresas reguladas o con código propietario no pu
 
 - Nombre y repositorio confirmados: `devsecops-local` / `Jrgil20/devsecops-local`.
 - Ventana de 3 semanas / 3 sprints y 3 personas; la fecha exacta del demo se confirma con la cátedra.
-- El corpus de demostración son 15 documentos curados, públicos o sintéticos, nunca código real de una empresa.
+- El corpus de demostración son 17 documentos curados, públicos o sintéticos, nunca código real de una empresa.
 - El Spark se comparte con otros proyectos y se usa en ventanas acotadas de 15–20 min.
 - El MVP revisa TypeScript/JavaScript; otros lenguajes quedan fuera del alcance inicial.
 - El modelo garantizado es Qwen2.5-Coder-1.5B + LoRA; el 7B es comparación si la red y las ventanas alcanzan.

@@ -20,7 +20,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-14 | Whitelist MCP: `git diff`, `tsc --noEmit`, `eslint` y `semgrep`, versionada en `mcp-allowlist.json`. | Confirmada | Respuestas #23. |
 | D-15 | Demo: 2–3 escenarios separados (PR, diagrama, adversario), con video de respaldo y ejecución local de emergencia. | Confirmada | Respuestas #1, #2 y #32. |
 | D-16 | Repo y lenguaje de demo: sintético, TypeScript/JavaScript, sin datos de clientes ni PII. | Confirmada | Respuestas #3, #4 y #12. |
-| D-17 | Corpus: 15 documentos curados en inglés técnico; reporte final en español. | Confirmada | Respuestas #7, #8 y #9. |
+| D-17 | Corpus: 17 documentos curados en inglés técnico; reporte final en español. | Confirmada | Respuestas #7, #8 y #9. |
 | D-18 | Dataset LoRA: 5–10 reseñas reales + 150–300 sintéticas, con 2–3 PRs hold-out puro. | Confirmada | Respuestas #10, #11 y #18. |
 | D-19 | Ventana: 3 semanas / 3 sprints, 3 personas; roles por frente (MCP/seguridad, RAG/LoRA, VLM/UI). | Confirmada | Respuestas #27 y #28; asignación exacta pendiente del grupo. |
 | D-20 | Umbrales: recall ≥ 80 %, precisión ≥ 70 %, p95 ≤ 90 s, formato ≥ 90 %, Hit Rate@k y tasa de bloqueo. | Confirmada | Respuestas #19 y #21. |

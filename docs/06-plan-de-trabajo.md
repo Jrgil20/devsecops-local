@@ -2,14 +2,14 @@
 
 Plan de ejecución del MVP documentado en `00-vision.md` a `05-stack-sugerido.md`. El stack no se replantea: se reutiliza el de Edge Clean Copilot (TypeScript hexagonal, `pnpm`, `llama.cpp`/GGUF, LoRA, Vitest y Python solo para entrenamiento y evaluación). La ventana real es de **3 semanas / 3 sprints**, confirmada por el usuario el 2026-12-03.
 
-> Estado real al 2026-12-03: seis vertientes y Mermaid con 204 tests TypeScript y 19 Python; orquestador en curso. Mediciones y pendientes en `08-estado-implementacion.md`.
+> Estado real al 2026-12-03: seis vertientes, Mermaid y corpus con 236 tests TypeScript y 24 Python; orquestador y sandbox listos. Mediciones y pendientes en `08-estado-implementacion.md`.
 
 ## Supuestos del plan
 
 - 3 semanas, 3 sprints semanales y 3 personas con dedicación parcial.
 - Demo de 15–20 min con **2–3 escenarios separados**: PR con RAG + LoRA + MCP, diagrama con VLM, y prueba adversaria con secreto + inyección.
 - Repositorio de demo sintético en TypeScript/JavaScript; sin código real de clientes ni datos personales.
-- Corpus de 15 documentos curados, en inglés técnico; reporte final en español.
+- Corpus de 17 documentos curados, en inglés técnico; reporte final en español.
 - Golden set de 10 PRs sintéticos con ~20 defectos; 2–3 PRs reservados como hold-out puro.
 - 3–4 ventanas de GPU de 15–20 min para el LoRA; el resto del trabajo se hace en laptop o en CPU.
 - La red del Spark y de la laptop mide **~1,66 MB/s** hacia Hugging Face; por eso se prioriza lo ya cacheado y se descargan solo los modelos imprescindibles.
@@ -54,7 +54,7 @@ Medición de bge-m3 (2026-12-03): 1024 dimensiones; dos textos en 89 ms; coseno 
 | Núcleo hexagonal | Entidades (`ReviewCase`, `Finding`, `Severity`, `Evidence`, `ToolCall`, `Policy`), puertos y `Result<T, E>` | 0 imports de `domain`/`application` hacia `infrastructure`; 0 `any` |
 | Ingesta | Lector de repo con guardas de ruta, parser de diff y selección de archivos | Casos válidos e inválidos cubiertos |
 | Contrato de salida | Esquema JSON de hallazgos y severidades, validación y reintento acotado | 100 % de salidas parseables en el golden set |
-| RAG | 15 documentos, chunking, embeddings bge-m3, índice híbrido BM25 + `sqlite-vec`, citas y abstención | Validador de citas en verde; Hit Rate@k medido; 9/10 abstenciones correctas |
+| RAG | 17 documentos, chunking, embeddings bge-m3, índice híbrido BM25 + `sqlite-vec`, citas y abstención | Validador de citas en verde; Hit Rate@k medido; 9/10 abstenciones correctas |
 | Orquestador | Pipeline revisión → hallazgos → consolidación con eventos de progreso | Reporte único con fuentes identificadas |
 | MCP | `repo.list`, `repo.read`, `checks.run`, `cve.lookup`, `report.create`; esquemas estrictos, topes y errores como resultado | Cada tool responde y queda auditada |
 | Sandbox | Docker `--network none`, copia `:ro`, usuario no root, límites de CPU/memoria/tiempo | `pnpm test` aislado; comando no listado rechazado con error tipado |
@@ -157,7 +157,7 @@ No se reutilizan: el adaptador entrenado para refactor, sus métricas CAS como s
 | Escenarios | 2–3 separados: PR, diagrama, adversario |
 | Alcance visual | Diagramas obligatorios; capturas `Should` recortable |
 | Repo y lenguaje | Sintético, TypeScript/JavaScript |
-| Corpus | 15 documentos curados, inglés técnico; reporte en español |
+| Corpus | 17 documentos curados, inglés técnico; reporte en español |
 | Dataset | 5–10 reales + 150–300 sintéticos; 2–3 PRs hold-out |
 | Modelo | 1.5B + LoRA garantizado; 7B como comparación si la red y el tiempo alcanzan |
 | VLM | Gemma 3 4B Q8 + mmproj ya cacheado |
