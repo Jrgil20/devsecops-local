@@ -41,6 +41,8 @@ Medición inicial: tres prompts cortos dieron 164 tok/s agregados y 84 % de pico
 
 Medición del VLM (2026-12-03): Gemma 3 4B + `mmproj` cargó en ~1 s; un diagrama con 351 tokens de prompt tardó 2,49 s, con 54,9 tok/s de generación y 530 tok/s de ingestión. Leyó 5/5 componentes y 3/3 flechas sólidas, pero invirtió la dirección y el estilo de la flecha punteada al pedir todas las relaciones juntas; en una consulta aislada respondió «Dashed» correctamente. La mitigación es descomponer las relaciones.
 
+Medición de bge-m3 (2026-12-03): 1024 dimensiones; dos textos en 89 ms; coseno 0,749 entre la misma regla en inglés y español. El smoke RAG indexó 31 fragmentos de 3 documentos y recuperó la tabla OWASP como top-1 (0,960) para una consulta en español.
+
 ## Sprint 1 — Núcleo, RAG, MCP y sandbox (S1)
 
 | Frente | Entregable | Verificación |

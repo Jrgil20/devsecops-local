@@ -19,7 +19,7 @@ La recomendación es una propuesta, no una decisión cerrada. Cada elección se 
 |---|---|---|
 | LLM de revisión | `llama-server` + Qwen2.5-Coder-1.5B-Instruct + LoRA, GGUF Q4_K_M, `-c 32768`, puerto 8087 | Camino crítico garantizado: la base ya está cacheada y el 1.5B ya fue entrenado con éxito en ECC. El 7B queda como comparación si la descarga y las ventanas alcanzan. |
 | VLM | Gemma 3 4B-it Q8_0 + `mmproj` ya presentes en el Spark, `-c 8192`, puerto 8088 | Cero descarga. Validado el 2026-12-03: 54,9 tok/s y 5/5 componentes; las relaciones compuestas requieren preguntar de a una. Qwen2.5-VL-7B solo si aporta una mejora medida. |
-| Embeddings | `bge-m3` F16 GGUF servido por `llama-server` en `/v1/embeddings`, puerto 8089 | Un solo runtime para LLM y embeddings; 1,16 GB de descarga, viable con la red medida. |
+| Embeddings | `bge-m3` F16 GGUF servido por `llama-server` en `/v1/embeddings`, puerto 8089 | Un solo runtime para LLM y embeddings. Validado el 2026-12-03: 1024 dimensiones, 89 ms para 2 textos y coseno 0,749 entre inglés y español. |
 | Diagramas | Parser Mermaid propio en TypeScript + VLM para imágenes | Mermaid es texto: cero OCR y validación de capas determinista. El VLM cubre draw.io, pizarras y capturas; la cámara queda como prueba opcional. |
 | Modelo maestro | Qwen3-Coder-30B en `127.0.0.1:8080` del laboratorio | Generación sintética sin descargar pesos ni competir por el puerto del proyecto. |
 | Índice de recuperación | SQLite FTS5 (BM25) + `sqlite-vec`, híbrido | Cero servicios; combina búsqueda lexical y semántica para citas más precisas con 15 documentos (RF-009, RNF-004). |

@@ -10,7 +10,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-04 | Entrada de casos desde repositorios y diffs locales; sin API de GitHub/GitLab en el MVP. | Confirmada | Respuesta #5, 2026-12-03. |
 | D-05 | Modelo garantizado: Qwen2.5-Coder-1.5B-Instruct + LoRA (base cacheada). Qwen2.5-Coder-7B se usa como comparación si la descarga y las ventanas alcanzan. Medición del 2026-12-03: 164 tok/s con el 1.5B Q4_K_M en el GB10. | Confirmada | Respuestas #13 y #15; benchmark del Spark. |
 | D-06 | VLM: Gemma 3 4B-it Q8_0 + `mmproj` ya presentes en el Spark. Validado el 2026-12-03: 54,9 tok/s, 5/5 componentes y 3/3 flechas sólidas; las relaciones compuestas requieren descomposición. Qwen2.5-VL-7B solo si se descarga y aporta una mejora medida. | Confirmada | Respuesta #14; smoke test del Spark. |
-| D-07 | Embeddings: bge-m3 F16 GGUF servido por `llama-server`; índice híbrido BM25 + `sqlite-vec`. | Confirmada | Respuesta #21 y `05-stack-sugerido.md`. |
+| D-07 | Embeddings: bge-m3 F16 GGUF servido por `llama-server`; índice híbrido BM25 + `sqlite-vec`. | Confirmada | Respuesta #21; smoke test del 2026-12-03: 1024 dims, 89 ms, top-1 0,960. |
 | D-08 | Modelo maestro del dataset sintético: Qwen3-Coder-30B servido en `127.0.0.1:8080` del laboratorio. | Confirmada | Respuesta #17; endpoint verificado el 2026-12-03. |
 | D-09 | Nombre y repositorio: `devsecops-local` / `Jrgil20/devsecops-local` (público). | Confirmada | Respuestas #33 y #34. |
 | D-10 | Copia en el Spark: `~/devsecops-local` en `dgx-spark` (`ucab-spark1`, 192.168.6.35, host `spark-0fbc`). | Confirmada | Verificado el 2026-12-03. |
