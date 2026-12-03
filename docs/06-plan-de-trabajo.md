@@ -39,6 +39,8 @@ Decisión por velocidad de red: el 1.5B es el camino crítico y el 7B es un extr
 
 Medición inicial: tres prompts cortos dieron 164 tok/s agregados y 84 % de pico de GPU. El benchmark de ECC sobre 6 casos dio CAS 75.83/100 con motor regex, porque la corrida no tenía Node en el PATH; no es comparable con el 75.83/74.83 AST publicado. Con Node 22 y `pnpm install`, el analizador AST queda disponible.
 
+Medición del VLM (2026-12-03): Gemma 3 4B + `mmproj` cargó en ~1 s; un diagrama con 351 tokens de prompt tardó 2,49 s, con 54,9 tok/s de generación y 530 tok/s de ingestión. Leyó 5/5 componentes y 3/3 flechas sólidas, pero invirtió la dirección y el estilo de la flecha punteada al pedir todas las relaciones juntas; en una consulta aislada respondió «Dashed» correctamente. La mitigación es descomponer las relaciones.
+
 ## Sprint 1 — Núcleo, RAG, MCP y sandbox (S1)
 
 | Frente | Entregable | Verificación |
@@ -61,8 +63,8 @@ Medición inicial: tres prompts cortos dieron 164 tok/s agregados y 84 % de pico
 
 | Frente | Entregable | Verificación |
 |---|---|---|
-| VLM | Adaptador para Gemma 3 4B Q8 + mmproj; diagramas como caso principal y capturas como `Should` | 5 diagramas y 5 capturas con respuesta válida |
-| Diagramas | Descripción de componentes/relaciones y contraste con código y ADRs | Inconsistencias sembradas detectadas con evidencia |
+| VLM | Adaptador para Gemma 3 4B Q8 + mmproj; diagramas como caso principal y capturas como `Should`; una relación por consulta | 5 diagramas y 5 capturas con respuesta válida |
+| Diagramas | Descripción de componentes/relaciones y contraste con código y ADRs; sonda aislada para estilo de línea | Inconsistencias sembradas detectadas con evidencia; 0 inversiones de dirección en la sonda |
 | Capturas | Extracción de error/stack trace y correlación con el repo | Transcripción correcta; hipótesis etiquetadas |
 | Frontera multimodal | Texto de la imagen delimitado como dato pasivo, nunca ejecutado; EXIF eliminado | Payload dentro de una imagen no cambia el comportamiento |
 | Dataset | 5–10 reseñas reales curadas + 150–300 sintéticas; ≥ 40 prompts distintos; entropía sintética < 10 %; split por prompt | `validate_dataset` y auditoría sin duplicados ni fugas |
@@ -167,6 +169,7 @@ No se reutilizan: el adaptador entrenado para refactor, sus métricas CAS como s
 | Red a 1,66 MB/s | Descargas lentas | 1.5B cacheado como camino crítico; bge-m3 y 7B en segundo plano; VLM ya presente |
 | Calidad del 1.5B | Hallazgos pobres | RAG + formato estructurado + golden set; 7B como comparación si llega |
 | OCR de diagramas/capturas | Multimodal poco confiable | Draw.io exportado y capturas nítidas; declarar ilegibilidad en vez de inventar |
+| VLM 4B y relaciones compuestas | Invierte dirección o estilo al enumerar todo | Preguntar una relación por vez, validar el estilo con sonda aislada y evaluar Qwen2.5-VL si falla |
 | Escape del sandbox | Falla de seguridad grave | Docker sin red, copia read-only, no root; suite adversarial antes del demo |
 | Spark compartido | Ventanas y puertos | Preflight con `ss`/`nvidia-smi`; reservar 8087–8089/8091; no tocar 8080/8084/8085/8086 |
 | Node/AST en el Spark | El eval de ECC cayó a regex por no tener Node en el PATH | Node 22 en `.tools/node` + `source scripts/env.sh`; ejecutar `pnpm install` antes de S1 y verificar el AST |
