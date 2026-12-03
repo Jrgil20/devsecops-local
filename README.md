@@ -1,4 +1,4 @@
-# Proyecto del curso — DevSecOps Local (nombre provisional)
+# Proyecto del curso — DevSecOps Local
 
 Asistente de ingeniería de software y revisión de arquitectura que corre 100 % local sobre el DGX Spark. Cubre los seis pilares del proyecto final integrador: LLM local, VLM, MCP, RAG, LoRA y seguridad para LLMs.
 
