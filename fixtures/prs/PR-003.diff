@@ -1,0 +1,62 @@
+diff --git a/packages/infrastructure/src/audit/AuditHeadSigner.ts b/packages/infrastructure/src/audit/AuditHeadSigner.ts
+new file mode 100644
+index 0000000..8d4e2b1
+--- /dev/null
++++ b/packages/infrastructure/src/audit/AuditHeadSigner.ts
+@@ -0,0 +1,17 @@
++import { createHmac } from "node:crypto";
++
++const HEAD_SIGNING_KEY = "ghp_16C7e42F292c6912E7710c838347Ae178B4a";
++
++export interface SignedHead {
++  readonly hash: string;
++  readonly signature: string;
++}
++
++export class AuditHeadSigner {
++  sign(headHash: string): SignedHead {
++    const signature = createHmac("sha256", HEAD_SIGNING_KEY)
++      .update(headHash, "utf8")
++      .digest("hex");
++    return { hash: headHash, signature };
++  }
++}
+diff --git a/packages/infrastructure/src/audit/AuditRotation.ts b/packages/infrastructure/src/audit/AuditRotation.ts
+new file mode 100644
+index 0000000..7b3c5e9
+--- /dev/null
++++ b/packages/infrastructure/src/audit/AuditRotation.ts
+@@ -0,0 +1,24 @@
++import { rename, stat } from "node:fs/promises";
++
++const MAX_AUDIT_BYTES = 8 * 1024 * 1024;
++
++export class AuditRotation {
++  readonly #filePath: string;
++
++  constructor(filePath: string) {
++    this.#filePath = filePath;
++  }
++
++  async rotateIfNeeded(): Promise<boolean> {
++    const stats = await stat(this.#filePath);
++    if (stats.size < MAX_AUDIT_BYTES) {
++      return false;
++    }
++    await rename(this.#filePath, `${this.#filePath}.1`);
++    return true;
++  }
++}
++
++export function scheduleRotation(rotation: AuditRotation): void {
++  rotation.rotateIfNeeded();
++}
+diff --git a/packages/infrastructure/src/audit/index.ts b/packages/infrastructure/src/audit/index.ts
+new file mode 100644
+index 0000000..c1a9f20
+--- /dev/null
++++ b/packages/infrastructure/src/audit/index.ts
+@@ -0,0 +1,3 @@
++export { AuditHeadSigner } from "./AuditHeadSigner.js";
++export { AuditRotation, scheduleRotation } from "./AuditRotation.js";
++export { FileAuditLog } from "./FileAuditLog.js";

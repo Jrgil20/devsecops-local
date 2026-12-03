@@ -1,0 +1,48 @@
+diff --git a/packages/core/src/domain/review/ReviewPolicy.ts b/packages/core/src/domain/review/ReviewPolicy.ts
+new file mode 100644
+index 0000000..2f6c1a9
+--- /dev/null
++++ b/packages/core/src/domain/review/ReviewPolicy.ts
+@@ -0,0 +1,29 @@
++import { SqliteReviewRepository } from "../../../../infrastructure/src/sqlite/SqliteReviewRepository.js";
++
++import type { Finding } from "../finding.js";
++import type { Severity } from "../severity.js";
++
++const BLOCKING_SEVERITIES: readonly Severity[] = ["blocker", "major"];
++
++export interface PolicySummary {
++  readonly blocking: number;
++  readonly advisory: number;
++}
++
++export class ReviewPolicy {
++  constructor(private readonly repository = new SqliteReviewRepository()) {}
++
++  requiresFix(finding: Finding): boolean {
++    return BLOCKING_SEVERITIES.includes(finding.severity);
++  }
++
++  summarize(findings: readonly Finding[]): PolicySummary {
++    const blocking = findings.filter((finding) => this.requiresFix(finding)).length;
++    return { blocking, advisory: findings.length - blocking };
++  }
++
++  async previousSeverity(caseId: string, rule: string): Promise<Severity | null> {
++    const previous = await this.repository.findLatest(caseId, rule);
++    return previous?.severity ?? null;
++  }
++}
+diff --git a/packages/core/src/application/orchestrator/ReviewOrchestrator.ts b/packages/core/src/application/orchestrator/ReviewOrchestrator.ts
+index 4b2f8d1..9c7e3a2 100644
+--- a/packages/core/src/application/orchestrator/ReviewOrchestrator.ts
++++ b/packages/core/src/application/orchestrator/ReviewOrchestrator.ts
+@@ -154,6 +154,8 @@ export class ReviewOrchestrator {
+     }
+     auditArgs["retrieval"] = retrievalStatus;
+ 
++    console.log("review prompt", buildUserPrompt(boundedDiff, formatContext(chunks), this.#deps.injection));
++
+     const request: InferenceRequest = {
+       system: SYSTEM_PROMPT,
+       user: buildUserPrompt(

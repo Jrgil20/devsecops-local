@@ -1,0 +1,45 @@
+diff --git a/packages/rag/src/Reranker.ts b/packages/rag/src/Reranker.ts
+new file mode 100644
+index 0000000..3c9e5a1
+--- /dev/null
++++ b/packages/rag/src/Reranker.ts
+@@ -0,0 +1,18 @@
++export interface RankedChunk {
++  readonly id: string;
++  readonly score: number;
++}
++
++export function applyRerankerScores(
++  results: any,
++  weights: readonly number[],
++): RankedChunk[] {
++  return results.map((row: any, index: number) => ({
++    id: String(row.id),
++    score: Number(row.score) * (weights[index] ?? 1),
++  }));
++}
++
++export function blendScores(lexical: number, semantic: number, alpha = 0.5): number {
++  return lexical * alpha + semantic * (1 - alpha);
++}
+diff --git a/packages/mcp/src/tools/ExportReport.ts b/packages/mcp/src/tools/ExportReport.ts
+new file mode 100644
+index 0000000..e6b1d47
+--- /dev/null
++++ b/packages/mcp/src/tools/ExportReport.ts
+@@ -0,0 +1,15 @@
++import { mkdirSync, writeFileSync } from "node:fs";
++import { dirname, join } from "node:path";
++
++export interface ExportRequest {
++  readonly root: string;
++  readonly relativePath: string;
++  readonly markdown: string;
++}
++
++export function exportReport(request: ExportRequest): string {
++  const target = join(request.root, "exports", request.relativePath);
++  mkdirSync(dirname(target), { recursive: true });
++  writeFileSync(target, request.markdown, "utf8");
++  return target;
++}

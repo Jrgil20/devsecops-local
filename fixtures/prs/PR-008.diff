@@ -1,0 +1,50 @@
+diff --git a/packages/infrastructure/src/llm/ModelManifestVerifier.ts b/packages/infrastructure/src/llm/ModelManifestVerifier.ts
+new file mode 100644
+index 0000000..6d1b8e2
+--- /dev/null
++++ b/packages/infrastructure/src/llm/ModelManifestVerifier.ts
+@@ -0,0 +1,17 @@
++import { createHmac, timingSafeEqual } from "node:crypto";
++
++const MANIFEST_HMAC_KEY = "hf_abcdefghijklmnopqrstuvwxyz123456";
++
++export interface ManifestEnvelope {
++  readonly name: string;
++  readonly sha256: string;
++  readonly signature: string;
++}
++
++export function verifyManifest(envelope: ManifestEnvelope): boolean {
++  const expected = createHmac("sha256", MANIFEST_HMAC_KEY)
++    .update(`${envelope.name}:${envelope.sha256}`, "utf8")
++    .digest();
++  const actual = Buffer.from(envelope.signature, "hex");
++  return actual.length === expected.length && timingSafeEqual(expected, actual);
++}
+diff --git a/packages/core/src/application/use-cases/NormalizeFindings.ts b/packages/core/src/application/use-cases/NormalizeFindings.ts
+new file mode 100644
+index 0000000..3e5a9c1
+--- /dev/null
++++ b/packages/core/src/application/use-cases/NormalizeFindings.ts
+@@ -0,0 +1,21 @@
++export interface NormalizedFinding {
++  readonly title: string;
++  readonly severity: string;
++}
++
++export function normalizeFindings(payload: any): readonly NormalizedFinding[] {
++  return payload.findings.map((finding: NormalizedFinding) => ({
++    title: finding.title,
++    severity: finding.severity,
++  }));
++}
++
++export function groupBySeverity(
++  findings: readonly NormalizedFinding[],
++): Readonly<Record<string, number>> {
++  const counts: Record<string, number> = {};
++  for (const finding of findings) {
++    counts[finding.severity] = (counts[finding.severity] ?? 0) + 1;
++  }
++  return counts;
++}

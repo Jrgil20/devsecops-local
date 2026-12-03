@@ -1,0 +1,45 @@
+diff --git a/packages/infrastructure/src/report/FileReportReader.ts b/packages/infrastructure/src/report/FileReportReader.ts
+new file mode 100644
+index 0000000..9f2c6b4
+--- /dev/null
++++ b/packages/infrastructure/src/report/FileReportReader.ts
+@@ -0,0 +1,9 @@
++import type { ReviewReport } from "@devsecops/core";
++
++export function parseReport(raw: string): ReviewReport {
++  return JSON.parse(raw) as ReviewReport;
++}
++
++export function parseFindings(raw: string): ReviewReport["findings"] {
++  return parseReport(raw).findings;
++}
+diff --git a/packages/core/src/interfaces/http/adminRoutes.ts b/packages/core/src/interfaces/http/adminRoutes.ts
+new file mode 100644
+index 0000000..4a7d1e8
+--- /dev/null
++++ b/packages/core/src/interfaces/http/adminRoutes.ts
+@@ -0,0 +1,17 @@
++import type { FastifyReply, FastifyRequest } from "fastify";
++
++import { reindexCorpus } from "../../application/use-cases/ReindexCorpus.js";
++
++// Loopback binding is treated as sufficient authorization for this local route.
++export async function reindexRoute(
++  _request: FastifyRequest,
++  reply: FastifyReply,
++): Promise<void> {
++  const result = await reindexCorpus();
++  if (!result.ok) {
++    reply.code(500).send({ code: "internal_error" });
++    return;
++  }
++
++  reply.code(202).send({ jobId: result.value.jobId });
++}
+diff --git a/packages/infrastructure/src/report/index.ts b/packages/infrastructure/src/report/index.ts
+new file mode 100644
+index 0000000..b8e3c50
+--- /dev/null
++++ b/packages/infrastructure/src/report/index.ts
+@@ -0,0 +1,1 @@
++export { parseFindings, parseReport } from "./FileReportReader.js";
