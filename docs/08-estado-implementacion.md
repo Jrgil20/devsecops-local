@@ -67,8 +67,18 @@ proyecto/
 | VLM Gemma 3 4B Q8 | 54,9 tok/s; 5/5 componentes y 3/3 flechas sólidas; falla relaciones compuestas |
 | bge-m3 F16 | 1024 dimensiones; 89 ms para 2 textos; coseno 0,749 inglés/español |
 | RAG smoke | 31 fragmentos de 3 documentos; consulta en español recupera OWASP top-1 con 0,960 |
-| Toolchain | Node 22.23.5 + pnpm 9.15.9 user-local; Docker disponible; tests 167/167 |
+| Toolchain | Node 22.23.5 + pnpm 9.15.9 user-local; Docker disponible; tests 236/236 |
 | Modelos | 1.5B GGUF 941 MB (md5 `1ba1857271ae`), bge-m3 1,1 GB, Gemma 3 4B Q8 + mmproj; 7B GGUF en descarga |
+
+## Integración real (2026-12-03)
+
+| Prueba | Resultado |
+|---|---|
+| Corpus indexado | 155 fragmentos de 17 documentos con bge-m3 en 8089 |
+| Orquestador con el 1.5B de ECC en 8087 | El circuito llegó completo hasta el parseo; el modelo devolvió prosa y el orquestador falló cerrado con `parse` |
+| Servidores | Ambos arrancaron en 3 s y se detuvieron; 8087 y 8089 quedaron libres |
+
+La prueba confirma dos cosas: el orquestador no acepta una salida que no sea JSON válido y el adaptador de ECC, entrenado para refactorizar, no sirve como revisor. El formato de revisión tiene que venir del LoRA de reseñas.
 
 ## Seguridad
 
@@ -112,7 +122,8 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 |---|---|
 | UI web (F-07) | No iniciada |
 | Dataset LoRA (5–10 reales + 150–300 sintéticas) | No generado |
-| Descarga del 7B GGUF | En curso (~2,8 GB de 4,68 GB) |
+| E2E con 7B o LoRA de revisión | Pendiente; el 1.5B de ECC no cumple el contrato JSON |
+| Descarga del 7B GGUF | En curso (~3,6 GB de 4,68 GB) |
 | Verificación de RNF y suite adversarial completa | Pendiente de integración |
 | Demo de los 6 pilares | Pendiente |
 
@@ -120,5 +131,6 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 
 - El VLM de 4B invierte relaciones compuestas; Mermaid elimina ese riesgo en el camino primario.
 - La red a ~1,66 MB/s condiciona el 7B; el 1.5B es el camino garantizado.
-- El orquestador está probado con fakes; falta la integración real con `llama-server`, el corpus indexado y la UI.
+- El adaptador de ECC no sigue el esquema JSON de revisión; el orquestador falla cerrado y el LoRA de formato es obligatorio.
+- El orquestador está probado con fakes y con el 1.5B real; falta la integración con el 7B o el LoRA y la UI.
 - La suite adversarial completa (45 casos) se ejecuta cuando la UI y el orquestador estén conectados de punta a punta.
