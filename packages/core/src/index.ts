@@ -19,6 +19,13 @@ export { InjectionGuard } from "./security/InjectionGuard.js";
 export { AuditChain } from "./security/AuditChain.js";
 export type { AuditChainOptions } from "./security/AuditChain.js";
 
+export { ORCHESTRATOR_TOOL, ReviewOrchestrator } from "./application/orchestrator/ReviewOrchestrator.js";
+export type {
+  OrchestratorError,
+  ReviewOptions,
+  ReviewOrchestratorDeps,
+} from "./application/orchestrator/ReviewOrchestrator.js";
+
 export {
   MERMAID_DIRECTIONS,
   MERMAID_NODE_SHAPES,

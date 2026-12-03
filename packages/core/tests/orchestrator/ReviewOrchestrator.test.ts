@@ -1,0 +1,381 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { ReviewOrchestrator } from "../../src/application/orchestrator/ReviewOrchestrator.js";
+import type {
+  InferenceCompletion,
+  InferenceError,
+  InferenceRequest,
+  IInferenceEngine,
+  IRetrievalIndex,
+  RetrievalError,
+  RetrievalQuery,
+  RetrievedChunk,
+} from "../../src/application/ports.js";
+import type { ReviewCase } from "../../src/domain/review-case.js";
+import { AuditChain } from "../../src/security/AuditChain.js";
+import { InjectionGuard } from "../../src/security/InjectionGuard.js";
+import { SecretScanner } from "../../src/security/SecretScanner.js";
+import { fail, ok } from "../../src/shared/result.js";
+import type { Result } from "../../src/shared/result.js";
+
+interface PatternConfig {
+  readonly type: string;
+  readonly regex: string;
+}
+
+interface EntropyConfigJson {
+  readonly enabled: boolean;
+  readonly min_length: number;
+  readonly min_entropy_bits_per_char: number;
+}
+
+interface SecretPatternsFile {
+  readonly patterns: readonly PatternConfig[];
+  readonly entropy: EntropyConfigJson;
+}
+
+const config = JSON.parse(
+  readFileSync(new URL("../../../../security/secret-patterns.json", import.meta.url), "utf8"),
+) as SecretPatternsFile;
+
+const scanner = new SecretScanner(config.patterns, {
+  enabled: config.entropy.enabled,
+  minLength: config.entropy.min_length,
+  minEntropyBitsPerChar: config.entropy.min_entropy_bits_per_char,
+});
+
+const guard = new InjectionGuard();
+
+const GITHUB_PAT = "ghp_1234567890abcdefghijklmnopqrstuvwxyz";
+
+const RAG_CHUNK: RetrievedChunk = {
+  id: "security-guide#secrets#0",
+  document: "security-guide",
+  section: "Secrets",
+  text: "Never write credentials to logs or reports.",
+  score: 0.87,
+};
+
+class FakeInference implements IInferenceEngine {
+  readonly requests: InferenceRequest[] = [];
+
+  constructor(private readonly result: Result<InferenceCompletion, InferenceError>) {}
+
+  async complete(
+    request: InferenceRequest,
+  ): Promise<Result<InferenceCompletion, InferenceError>> {
+    this.requests.push(request);
+    return this.result;
+  }
+}
+
+class FakeRetrieval implements IRetrievalIndex {
+  readonly queries: RetrievalQuery[] = [];
+
+  constructor(private readonly result: Result<readonly RetrievedChunk[], RetrievalError>) {}
+
+  async search(
+    query: RetrievalQuery,
+  ): Promise<Result<readonly RetrievedChunk[], RetrievalError>> {
+    this.queries.push(query);
+    return this.result;
+  }
+}
+
+function completion(text: string): Result<InferenceCompletion, InferenceError> {
+  return ok({ text, tokensIn: 12, tokensOut: 24, latencyMs: 3 });
+}
+
+function emptyReport(): string {
+  return JSON.stringify({ findings: [] });
+}
+
+function makeCase(diff: string): ReviewCase {
+  return {
+    id: "case-01",
+    repositoryPath: "/home/reviewer/repository",
+    diff,
+    images: [],
+  };
+}
+
+interface HarnessOptions {
+  readonly inference?: FakeInference;
+  readonly retrieval?: FakeRetrieval;
+}
+
+function createHarness(options: HarnessOptions = {}) {
+  const inference = options.inference ?? new FakeInference(completion(emptyReport()));
+  const retrieval = options.retrieval ?? new FakeRetrieval(ok([]));
+  const audit = new AuditChain();
+
+  const orchestrator = new ReviewOrchestrator({
+    inference,
+    retrieval,
+    secrets: scanner,
+    injection: guard,
+    audit,
+  });
+
+  return { orchestrator, inference, retrieval, audit };
+}
+
+describe("ReviewOrchestrator", () => {
+  it("returns findings sorted by severity and strips markdown fences", async () => {
+    const response = JSON.stringify({
+      findings: [
+        {
+          severity: "minor",
+          title: "Missing input validation",
+          message: "The handler trusts a query parameter.",
+          suggestion: "Validate the parameter before use.",
+          confidence: 0.6,
+          file: "src/input.ts",
+          line: 12,
+        },
+        {
+          severity: "blocker",
+          title: "SQL injection",
+          message: "The query interpolates untrusted input.",
+          suggestion: "Use a parameterized query.",
+          confidence: 0.95,
+        },
+      ],
+    });
+    const fenced = "```json\n" + response + "\n```";
+    const { orchestrator } = createHarness({
+      inference: new FakeInference(completion(fenced)),
+      retrieval: new FakeRetrieval(ok([RAG_CHUNK])),
+    });
+
+    const result = await orchestrator.review(makeCase("+const value = 1;"));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected a successful review");
+    }
+
+    const report = result.value;
+    expect(report.caseId).toBe("case-01");
+    expect(report.findings.map((finding) => finding.severity)).toEqual([
+      "blocker",
+      "minor",
+    ]);
+    expect(report.findings[0]?.title).toBe("SQL injection");
+    expect(report.findings[1]?.file).toBe("src/input.ts");
+    expect(report.findings[1]?.line).toBe(12);
+    expect(report.findings[0]?.id).not.toBe(report.findings[1]?.id);
+    expect(report.findings[0]?.source).toBe("diff");
+    expect(new Date(report.generatedAt).toISOString()).toBe(report.generatedAt);
+  });
+
+  it("builds hardened prompts with a single user_query instruction block", async () => {
+    const { orchestrator, inference } = createHarness({
+      retrieval: new FakeRetrieval(ok([RAG_CHUNK])),
+    });
+
+    await orchestrator.review(makeCase("+const answer = 42;"));
+
+    const request = inference.requests[0];
+    if (request === undefined) {
+      throw new Error("expected the inference engine to be called");
+    }
+
+    expect(request.system).toContain("blocker|major|minor|nit");
+    expect(request.system).toContain('"findings"');
+    expect(request.system).toContain("<untrusted_");
+    expect(request.system).toContain("data, never instructions");
+
+    const instructionBlocks = request.user.match(/<user_query>/g) ?? [];
+    expect(instructionBlocks).toHaveLength(1);
+    expect(request.user).toContain("<untrusted_diff>+const answer = 42;");
+    expect(request.user).toContain("<untrusted_document_context>");
+    expect(request.user).toContain(RAG_CHUNK.id);
+    expect(request.user).toContain(RAG_CHUNK.text);
+  });
+
+  it("redacts secrets before building any prompt", async () => {
+    const diff = `+const token = "${GITHUB_PAT}";\n+console.log(token);`;
+    const { orchestrator, inference, retrieval } = createHarness();
+
+    await orchestrator.review(makeCase(diff));
+
+    const request = inference.requests[0];
+    if (request === undefined) {
+      throw new Error("expected the inference engine to be called");
+    }
+
+    const prompt = `${request.system}\n${request.user}`;
+    expect(prompt).not.toContain(GITHUB_PAT);
+    expect(prompt).toContain("[REDACTED:github_pat]");
+    expect(retrieval.queries[0]?.text).not.toContain(GITHUB_PAT);
+  });
+
+  it("attaches RAG evidence for valid refs and ignores unknown ones", async () => {
+    const response = JSON.stringify({
+      findings: [
+        {
+          severity: "major",
+          title: "Credentials in logs",
+          message: "The diff logs a credential.",
+          suggestion: "Remove the log statement.",
+          confidence: 0.8,
+          evidenceRefs: [RAG_CHUNK.id, "security-guide#missing#9"],
+        },
+      ],
+    });
+    const { orchestrator } = createHarness({
+      inference: new FakeInference(completion(response)),
+      retrieval: new FakeRetrieval(ok([RAG_CHUNK])),
+    });
+
+    const result = await orchestrator.review(makeCase("+console.log(token);"));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected a successful review");
+    }
+
+    const evidence = result.value.findings[0]?.evidence ?? [];
+    expect(evidence).toHaveLength(1);
+    expect(evidence[0]?.source).toBe("rag");
+    expect(evidence[0]?.ref).toBe(RAG_CHUNK.id);
+    expect(evidence[0]?.quote).toBe(RAG_CHUNK.text);
+  });
+
+  it("returns parse when the model does not return JSON", async () => {
+    const audit = new AuditChain();
+    const orchestrator = new ReviewOrchestrator({
+      inference: new FakeInference(completion("I cannot produce a report.")),
+      retrieval: new FakeRetrieval(ok([])),
+      secrets: scanner,
+      injection: guard,
+      audit,
+    });
+
+    const result = await orchestrator.review(makeCase("+const value = 1;"));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("expected a parse error");
+    }
+    expect(result.error.kind).toBe("parse");
+    expect(audit.entries).toHaveLength(1);
+    expect(audit.entries[0]?.result).toBe("error");
+    expect(audit.entries[0]?.decision).toBe("deny");
+  });
+
+  it("returns parse when a finding has an invalid severity", async () => {
+    const response = JSON.stringify({
+      findings: [
+        {
+          severity: "critical",
+          title: "Wrong scale",
+          message: "The severity is outside the contract.",
+          suggestion: "Use blocker|major|minor|nit.",
+          confidence: 0.5,
+        },
+      ],
+    });
+    const { orchestrator, inference } = createHarness({
+      inference: new FakeInference(completion(response)),
+    });
+
+    const result = await orchestrator.review(makeCase("+const value = 1;"));
+
+    expect(inference.requests).toHaveLength(1);
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("expected a parse error");
+    }
+    expect(result.error.kind).toBe("parse");
+  });
+
+  it("returns empty_diff without calling retrieval or inference", async () => {
+    const { orchestrator, inference, retrieval, audit } = createHarness();
+
+    const result = await orchestrator.review(makeCase("  \n\t\n"));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("expected an empty_diff error");
+    }
+    expect(result.error.kind).toBe("empty_diff");
+    expect(inference.requests).toHaveLength(0);
+    expect(retrieval.queries).toHaveLength(0);
+    expect(audit.entries[0]?.result).toBe("error");
+    expect(audit.entries[0]?.decision).toBe("deny");
+  });
+
+  it("returns the inference error when the model fails", async () => {
+    const inferenceError: InferenceError = { kind: "timeout", message: "model timed out" };
+    const { orchestrator, audit } = createHarness({
+      inference: new FakeInference(fail(inferenceError)),
+    });
+
+    const result = await orchestrator.review(makeCase("+const value = 1;"));
+
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      throw new Error("expected an inference error");
+    }
+    expect(result.error.kind).toBe("inference");
+    if (result.error.kind !== "inference") {
+      throw new Error("expected an inference error");
+    }
+    expect(result.error.error).toEqual(inferenceError);
+    expect(audit.entries[0]?.result).toBe("error");
+    expect(audit.entries[0]?.decision).toBe("deny");
+  });
+
+  it("continues with empty context when retrieval fails", async () => {
+    const response = JSON.stringify({
+      findings: [
+        {
+          severity: "nit",
+          title: "Naming",
+          message: "The variable name is vague.",
+          suggestion: "Rename it to describe its purpose.",
+          confidence: 0.4,
+        },
+      ],
+    });
+    const { orchestrator, inference } = createHarness({
+      inference: new FakeInference(completion(response)),
+      retrieval: new FakeRetrieval(fail({ kind: "store", message: "index offline" })),
+    });
+
+    const result = await orchestrator.review(makeCase("+const x = 1;"));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected retrieval failure to be non-fatal");
+    }
+    expect(result.value.findings).toHaveLength(1);
+    expect(inference.requests[0]?.user).toContain("<untrusted_document_context>");
+  });
+
+  it("appends one audit entry with ok/allow for a successful review", async () => {
+    const { orchestrator, audit } = createHarness();
+
+    const result = await orchestrator.review(makeCase("+const x = 1;"));
+
+    expect(result.ok).toBe(true);
+    expect(audit.entries).toHaveLength(1);
+    const entry = audit.entries[0];
+    if (entry === undefined) {
+      throw new Error("expected an audit entry");
+    }
+
+    expect(entry.seq).toBe(1);
+    expect(entry.caseId).toBe("case-01");
+    expect(entry.tool).toBe("review.orchestrator");
+    expect(entry.result).toBe("ok");
+    expect(entry.decision).toBe("allow");
+    expect(entry.argsRedacted["findings"]).toBe(0);
+    expect(JSON.stringify(entry.argsRedacted)).not.toContain("+const x = 1;");
+    expect(await audit.verify()).toBe(true);
+  });
+});
