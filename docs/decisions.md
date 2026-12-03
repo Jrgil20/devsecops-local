@@ -12,11 +12,11 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-06 | Puertos propuestos: 8087 (LLM), 8088 (VLM), 8089 (embeddings), 8091 (UI). | Pendiente | Confirmar contra los servicios del clúster; ECC usa 8085/8086. |
 | D-07 | Stack del MVP: TypeScript hexagonal para el producto y Python solo para entrenamiento y evaluación. | Provisional | Convenciones de ECC y `05-stack-sugerido.md`. |
 | D-08 | Corpus de demo público o sintético; nunca código real de una empresa. | Provisional | Supuesto de la visión. |
-| D-09 | Nombre definitivo del proyecto y del repositorio. | Pendiente | «DevSecOps Local» es un nombre de trabajo. |
+| D-09 | Nombre de trabajo y repositorio: `DevSecOps Local` / `Jrgil20/devsecops-local` (renombrable si cambia el nombre definitivo). | Provisional | Repositorio creado el 2026-12-03. |
+| D-10 | Copia en el Spark: `~/devsecops-local` en `dgx-spark` (`ucab-spark1`), clon de `main`. | Confirmada | Verificado el 2026-12-03 con un clone limpio de `main`. |
 
 ## Preguntas abiertas
 
 - ¿Equipo, roles y fecha de demo?
-- ¿Repositorio propio con submodule en el repo del curso, o carpeta plana?
-- ¿Ruta y usuario del Spark donde vivirá la copia del proyecto?
+- ¿Ruta y usuario del Spark donde vivirá la copia del proyecto? — Resuelto: `~/devsecops-local` en `dgx-spark`.
 - ¿Tamaño y origen del corpus real de ADRs y guías para el LoRA y el RAG?
