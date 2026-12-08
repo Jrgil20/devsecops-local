@@ -20,6 +20,12 @@ importers:
 
   packages/core: {}
 
+  packages/evaluation:
+    dependencies:
+      '@devsecops/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/infrastructure:
     dependencies:
       '@devsecops/core':

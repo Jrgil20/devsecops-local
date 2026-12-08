@@ -10,7 +10,9 @@
     "build": "pnpm -r build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "golden": "node evaluation/run_golden_set.mjs",
+    "golden:compare": "node evaluation/compare_runs.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
