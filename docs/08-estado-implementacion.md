@@ -17,10 +17,10 @@ Registro de lo construido al 2026-12-03. Es una foto del código y de las medici
 | 07 · Mermaid | `packages/core/src/diagram` | 37 | Completado: parser determinista, 6 fixtures y validación de capas |
 | Orquestador | `packages/core/src/application/orchestrator` | 11 | Une secretos, RAG, prompt hardening, LLM y auditoría; falla con `audit` si el log no acepta la entrada |
 | Arnés de evaluación | `packages/evaluation` + `evaluation/` | 26 | Scoring determinista, hold-out, reporte y comparación base vs LoRA |
-| Dataset LoRA | `training/generate_dataset.py` | 12 (Python) | 247 filas: 7 reales, 204 sintéticas y 36 limpias; 0 descartes |
+| Dataset LoRA | `training/generate_dataset.py` | 17 (Python) | 247 filas: 7 reales, 204 sintéticas y 36 limpias; 0 descartes |
 | Corpus | `corpus/` | 5 (Python) | 17 documentos y validador |
 
-**Total TypeScript: 296 tests. Python: 51 tests** (31 training, 15 fixtures, 5 corpus). `pnpm test`, `pnpm typecheck` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
+**Total TypeScript: 297 tests. Python: 56 tests** (36 training, 15 fixtures, 5 corpus). `pnpm test`, `pnpm typecheck` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
 
 ## Mapa de paquetes
 
@@ -78,9 +78,9 @@ proyecto/
 | Set dorado v2 | `holdout: [PR-005, PR-007, PR-009]` y validador que exige 2–3 PR conocidos sin duplicados | 15 tests en `fixtures/prs/tests`; 21 defectos intactos |
 | Arnés | `evaluation/run_golden_set.mjs` corre los 10 PR contra cualquier endpoint y escribe `run.json` + `RUN.md`; `compare_runs.mjs` genera base vs LoRA | 26 tests del paquete; autochequeo `--mock perfect` da 21/21, citas 100 %, FP 0 |
 | Scoring con cita obligatoria | Match por PR + archivo + línea ±2; cita válida solo si la evidencia apunta al documento del `id` de la regla; particiones `all`/`train`/`holdout` y p50/p95 | `RunScore` probado con fallos, FP, severidad y latencias |
-| Dataset LoRA | Generador con 11 plantillas, 30 % multi-hallazgo, 15 % diffs limpios, redacción de secretos y compuerta de entropía ≤ 10 % | 247 filas, 247 prompts distintos, 0 descartes; 31 tests Python |
+| Dataset LoRA | Generador con 11 plantillas, 30 % multi-hallazgo, 15 % diffs limpios, redacción de secretos y compuerta de entropía ≤ 10 % | 247 filas, 247 prompts distintos, 0 descartes; 36 tests Python |
 | Prompt compartido | `training/prompts/review-system-prompt.txt` y `SYSTEM_PROMPT` exportado | Guardia vitest byte a byte |
-| Redacción de rutas | La heurística de entropía ya no redacta rutas con `/` sin marcadores base64 (`+`/`=`): el modelo conserva los archivos del diff | 2 tests nuevos; la ruta que antes se perdía ahora llega completa al prompt |
+| Redacción de rutas | La heurística de entropía ya no redacta rutas con `/` sin marcadores base64 (`+`/`=`): el modelo conserva los archivos del diff. El patrón `aws_secret_key` cubre también las formas YAML/JSON etiquetadas | 3 tests nuevos en el escáner + 5 del redactor en Python; verificación independiente PASS con 3 avisos, uno medio corregido |
 
 ## Mediciones en el Spark
 
