@@ -86,6 +86,20 @@ describe("SecretScanner", () => {
     expect(scanner.redact(HIGH_ENTROPY_TOKEN)).toBe("[REDACTED:high_entropy]");
   });
 
+  it("keeps repository paths out of the entropy heuristic", () => {
+    const path = "packages/core/src/domain/review/ReviewPolicy.ts";
+    const diffHeader = `diff --git a/${path} b/${path}`;
+
+    expect(scanner.scan(diffHeader)).toEqual([]);
+    expect(scanner.redact(diffHeader)).toBe(diffHeader);
+  });
+
+  it("still detects base64-shaped tokens with plus and padding", () => {
+    const token = "Zx9Qm2Lp7Rv4Kt8Wn3Bc6Hd1Gs5Jf0YaEeIuO+Qw==";
+
+    expect(scanner.redact(`value: ${token}`)).toBe("value: [REDACTED:high_entropy]");
+  });
+
   it("ignores long low-entropy and short strings", () => {
     const lowEntropy = "ab".repeat(16);
     const shortToken = "Zx9Qm2Lp7";

@@ -69,6 +69,12 @@ export class SecretScanner implements ISecretScanner {
         if (shannonEntropy(value) < this.minEntropyBitsPerChar) {
           continue;
         }
+        // Repository paths are long and random-looking. A candidate that
+        // contains a path separator but no base64 marker (+ or =) is a path,
+        // not a secret; this keeps diff headers readable for the reviewer.
+        if (value.includes("/") && !/[+=]/.test(value)) {
+          continue;
+        }
         const candidate: SecretMatch = {
           type: HIGH_ENTROPY_TYPE,
           start: token.index,
