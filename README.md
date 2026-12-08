@@ -14,6 +14,9 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [Seguridad del asistente](./docs/07-seguridad.md)
 - [Estado de implementación](./docs/08-estado-implementacion.md)
 - [Hoja de ruta: núcleo, PoC y Spark](./docs/09-roadmap-nucleo-poc-spark.md)
+- [Runbook de la ventana del jueves](./docs/10-runbook-ventana-spark.md)
+- [Set dorado y política de scoring](./fixtures/prs/README.md)
+- [Arnés de evaluación](./evaluation/README.md)
 - [Decisiones del proyecto](./docs/decisions.md)
 - [Requisitos del curso](./docs/requirements.md)
 - [Base de seguridad](./security/README.md) — allowlist, patrones de secretos, payloads y auditoría
@@ -26,6 +29,8 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [x] Bases de seguridad (threat model, allowlist, patrones de secretos, auditoría)
 - [x] Repositorio propio y esqueleto del monorepo
 - [x] Seis vertientes con adaptadores, tests y mediciones en el Spark
+- [x] Set dorado v2 con hold-out, arnés de evaluación y generador del dataset LoRA
+- [ ] Evaluación base vs LoRA en el Spark (ventana del jueves)
 - [ ] UI y demo end-to-end sobre el DGX Spark
 - [ ] PoC HardwareGuard AI (alcance reducido, después del núcleo) — ver hoja de ruta
 

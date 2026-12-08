@@ -1,0 +1,211 @@
+# Runbook — ventana del jueves (set dorado + LoRA)
+
+> Preparado el 2026-12-08 para una ventana de ~60–75 minutos en el DGX Spark. Objetivo: medir la línea base y el LoRA sobre el mismo set dorado, con citas verificables, y decidir con números. Todo el trabajo local ya está hecho: set dorado, arnés, dataset y este guion.
+
+## 1. Reglas de la ventana
+
+- Los scripts del repo **no abren SSH**; los comandos se ejecutan en la shell que ya está conectada al Spark.
+- No matar procesos ajenos. Los puertos **8080 y 8084 son del laboratorio** y no se tocan.
+- No descargar modelos: todo lo necesario ya está en el Spark.
+- Si un comando falla, registrar el mensaje exacto y saltar a la tabla de fallos; no editar scripts para que un chequeo pase.
+- El reporte se escribe en `evaluation/runs/` (ignorado por git). Copiarlo al repo solo si se decide publicarlo.
+
+## 2. Material listo
+
+| Pieza | Ruta | Estado |
+|---|---|---|
+| Set dorado v2 (10 PR, 21 defectos, 3 hold-out) | `fixtures/prs/` | Validado y con tests |
+| Arnés y scoring | `evaluation/`, `packages/evaluation/` | 26 tests TS + autochequeo sin modelo |
+| Generador del dataset | `training/generate_dataset.py` | 150–300 filas, dry-run sin descartes, entropía ≤ 10 % |
+| Prompt compartido | `training/prompts/review-system-prompt.txt` | Guardado por test contra el orquestador |
+| Receta LoRA | `training/recipes/qwen2.5-coder-1.5b-review.yaml` | r=16, α=32, 3 épocas, 15 min |
+
+Antes de tocar el Spark, en local:
+
+```bash
+cd proyecto
+pnpm install --frozen-lockfile
+pnpm -r build
+pnpm test
+python3 -m unittest discover -s training/tests
+python3 -m unittest discover -s fixtures/prs/tests
+python3 fixtures/prs/validate_expected.py
+python3 training/generate_dataset.py --dry-run
+node evaluation/run_golden_set.mjs --mock perfect --label self-check
+```
+
+El autochequeo debe imprimir `recall=1.00 citedRecall=1.00 precision=1.00 fpPerPr=0.00`. Si no, el checkout o el scoring están mal: no se abre la ventana.
+
+## 3. Preflight en el Spark
+
+```bash
+cd ~/devsecops-local
+git fetch origin
+git switch feat/spark-readiness        # requiere que la rama esté publicada
+source scripts/env.sh
+node -v && pnpm -v && python3 -V
+pnpm install --frozen-lockfile && pnpm -r build && pnpm test
+python3 -m unittest discover -s training/tests
+node evaluation/run_golden_set.mjs --mock perfect --label spark-self-check
+```
+
+Recursos:
+
+```bash
+ss -ltn | grep -E ':(8080|8084|8087|8089)\b' || true
+nvidia-smi --query-gpu=memory.used,memory.free --format=csv
+df -h ~
+ls ~/llama.cpp/build/bin/llama-server
+ls ~/devsecops-local/models/*.gguf 2>/dev/null
+ls ~/models 2>/dev/null
+```
+
+| Puerto | Uso | Regla |
+|---|---|---|
+| 8080 | Modelo maestro del laboratorio | Intocable |
+| 8084 | Servicio del laboratorio | Intocable |
+| 8087 | LLM de revisión (7B base o 1.5B + LoRA) | Libre antes de arrancar |
+| 8089 | bge-m3 (embeddings) | Libre antes de arrancar |
+
+Si 8087 u 8089 están ocupados por otro modelo, **detener y reportar**; no matar el proceso.
+
+## 4. Servir los modelos
+
+Terminal A — embeddings:
+
+```bash
+~/llama.cpp/build/bin/llama-server \
+  -m ~/models/bge-m3/bge-m3-F16.gguf \
+  --host 127.0.0.1 --port 8089 \
+  --embeddings -c 8192 -b 8192 -ub 8192
+```
+
+Terminal B — LLM de revisión (7B base; cambiar el `-m` cuando toque el LoRA):
+
+```bash
+~/llama.cpp/build/bin/llama-server \
+  -m ~/models/qwen2.5-coder-7b/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf \
+  --host 127.0.0.1 --port 8087 \
+  -c 16384 -np 1 -ngl 99
+```
+
+`-c 16384 -np 1` evita que el contexto se reparta entre slots: cada revisión necesita el diff completo más los fragmentos del corpus.
+
+## 5. Ventana A — línea base (7B, ~10–15 min)
+
+```bash
+cd ~/devsecops-local
+node evaluation/run_golden_set.mjs \
+  --endpoint http://127.0.0.1:8087 --model review \
+  --label qwen-7b-base
+```
+
+Guardar la carpeta que imprime (`evaluation/runs/<timestamp>/`). Revisar en `RUN.md`:
+
+- `error` distinto de `-` en la tabla por PR → el modelo no devolvió JSON válido; es un resultado, no un bug del arnés.
+- `unresolved rules` distinto de `none` → el checkout no tiene el corpus completo.
+- Leer 3–5 hallazgos crudos en `run.json` para confirmar que son hallazgos reales y no eco del diff.
+
+Opcional (recomendado, +5 min): repetir con el 1.5B base para aislar cuánto aporta el LoRA.
+
+```bash
+# detener el 7B y servir el 1.5B base
+~/llama.cpp/build/bin/llama-server \
+  -m ~/devsecops-local/models/<1.5b>.gguf \
+  --host 127.0.0.1 --port 8087 -c 16384 -np 1 -ngl 99
+node evaluation/run_golden_set.mjs --label qwen-1.5b-base
+```
+
+## 6. Ventana B — dataset y ráfaga LoRA (~20–25 min)
+
+```bash
+cd ~/devsecops-local
+python3 training/generate_dataset.py --count 240 --seed 42 \
+  --out /tmp/devsecops/reviews.jsonl
+python3 training/validate_dataset.py /tmp/devsecops/reviews.jsonl
+python3 training/split_dataset.py \
+  --input /tmp/devsecops/reviews.jsonl \
+  --train-out /tmp/devsecops/train.jsonl \
+  --holdout-out /tmp/devsecops/holdout.jsonl
+```
+
+El generador reutiliza el trainer de Edge Clean Copilot (misma receta YAML). El checkout de ECC en el Spark es `~/proyecto`; ajustar `$ECC` si está en otra ruta.
+
+```bash
+ECC=~/proyecto
+python3 "$ECC/training/train_lora.py" \
+  --recipe training/recipes/qwen2.5-coder-1.5b-review.yaml \
+  --dataset /tmp/devsecops/train.jsonl \
+  --output-dir /tmp/devsecops/lora \
+  --max-time-minutes 15 --merge
+ls /tmp/devsecops/lora            # debe existir merged_model/
+```
+
+```bash
+"$ECC/training/convert_to_gguf.sh" \
+  -i /tmp/devsecops/lora/merged_model \
+  -o /tmp/devsecops/gguf \
+  -m devsecops-review --clean-f16
+ls /tmp/devsecops/gguf            # debe existir *Q4_K_M.gguf
+```
+
+Registrar del entrenamiento: minutos reales, pasos, loss final y tamaño del GGUF.
+
+## 7. Ventana C — evaluar el LoRA (~10 min)
+
+```bash
+# detener el 7B y servir el LoRA
+~/llama.cpp/build/bin/llama-server \
+  -m /tmp/devsecops/gguf/devsecops-review-Q4_K_M.gguf \
+  --host 127.0.0.1 --port 8087 \
+  -c 16384 -np 1 -ngl 99
+
+cd ~/devsecops-local
+node evaluation/run_golden_set.mjs \
+  --endpoint http://127.0.0.1:8087 --model review \
+  --label qwen-1.5b-lora
+
+node evaluation/compare_runs.mjs \
+  --base evaluation/runs/<base>/run.json \
+  --candidate evaluation/runs/<lora>/run.json
+```
+
+La comparación escribe `COMPARE.md` junto al run del LoRA y muestra `all` y `holdout` con deltas.
+
+## 8. Umbral de mejora (propuesto — confirmar antes de la ráfaga)
+
+La hoja de ruta deja esta decisión abierta: hay que fijar el % mínimo de hallazgos con cita y el máximo de falsos positivos por PR. Propuesta:
+
+| Criterio | Umbral | Por qué |
+|---|---|---|
+| PR con JSON válido | ≥ 9 de 10 | El formato es lo que el LoRA debe garantizar; dos fallos de parseo invalidan la corrida. |
+| `citedRecall` en hold-out | ≥ 0.50 (3 de 6 defectos) | Encontrar y citar la mitad de los defectos no vistos ya es un revisor usable. |
+| `fpPerPr` en `all` | ≤ 1.0 | Un falso positivo por PR es tolerable en revisión asistida; dos ya es ruido. |
+| Mejora sobre la base | `citedRecall` +0.20 o más | Sin delta medido no se afirma mejora; como mínimo, cita lo que antes no citaba. |
+
+Regla de decisión:
+
+1. Menos de 9 PR con JSON válido → problema de formato. Revisar el dataset y la receta; no habilitar el 9B todavía.
+2. JSON válido pero `citedRecall` < 0.50 o `fpPerPr` > 1.0 → se abre la condición del 9B de la hoja de ruta.
+3. Umbral cumplido → la mejora se documenta con la tabla base vs LoRA y se continúa con UI y demo.
+
+Los números no se escriben en el README ni en el informe hasta que el run sea válido y el reporte esté copiado al repo.
+
+## 9. Fallos conocidos
+
+| Síntoma | Causa probable | Acción |
+|---|---|---|
+| `embedding failed: http` | bge-m3 no está en 8089 o falta `--embeddings` | Revisar la terminal A; no continuar sin índice. |
+| `error: parse` en varios PR | El modelo no respeta el JSON | Registrar; es resultado de calidad, no se parchea el arnés. |
+| `expected set version must be 2` | Checkout viejo | `git switch feat/spark-readiness` y `pnpm -r build`. |
+| `port already in use` | Otro proceso en 8087/8089 | Detener y reportar; no matar procesos ajenos. |
+| `merge_model` no aparece | El trainer cambió de ruta de salida | `ls /tmp/devsecops/lora`; ajustar `convert_to_gguf.sh -i`. |
+| `pnpm install --frozen-lockfile` falla | Lock desactualizado | No improvisar: reportar el diff del lock. |
+
+## 10. Cierre de la ventana
+
+- [ ] Copiar `evaluation/runs/<base>/RUN.md` y `<lora>/RUN.md` + `COMPARE.md` al repo si se decide conservarlos.
+- [ ] Registrar en `docs/decisions.md` el umbral confirmado y el resultado (D-36/D-37).
+- [ ] Actualizar `docs/08-estado-implementacion.md` con los números medidos y los tests nuevos.
+- [ ] Si el resultado es válido, actualizar la tabla de la hoja de ruta §3 con el reporte base vs LoRA.
+- [ ] Dejar 8087 y 8089 libres al terminar.

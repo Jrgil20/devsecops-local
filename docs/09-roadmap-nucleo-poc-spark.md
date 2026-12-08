@@ -21,14 +21,15 @@
 
 ## 3. Pendientes de la materia (núcleo)
 
-| Pendiente | Criterio de cierre | Fase |
-|---|---|---|
-| UI web (F-07) | Flujo de revisión completo contra el orquestador real | Local (mock) → Spark |
-| Dataset LoRA | 5–10 casos reales + 150–300 sintéticos, split por prompt | Local + ráfaga |
-| Set dorado | 10 PRs sintéticos con ~20 defectos; 2–3 hold-out puro; cita obligatoria | Local define → Spark evalúa |
-| RNF y suite adversarial | 45 casos en verde; log con cadena de hashes verificable | Local |
-| Demo de los 6 pilares | Guion de 15–20 min con 2–3 escenarios y video de respaldo | Spark |
-| Entrega | `docker compose`, informe técnico, latencia p50/p95 y reporte base vs LoRA | Local + Spark |
+| Pendiente | Criterio de cierre | Fase | Estado 2026-12-08 |
+|---|---|---|---|
+| UI web (F-07) | Flujo de revisión completo contra el orquestador real | Local (mock) → Spark | No iniciada |
+| Dataset LoRA | 5–10 casos reales + 150–300 sintéticos, split por prompt | Local + ráfaga | Generador listo (247 filas); ráfaga pendiente |
+| Set dorado | 10 PRs sintéticos con ~20 defectos; 2–3 hold-out puro; cita obligatoria | Local define → Spark evalúa | Listo: v2, 3 hold-out y citas obligatorias |
+| Arnés del set dorado | Comando único que corre el set contra cualquier endpoint | Local | Listo: `evaluation/run_golden_set.mjs` |
+| RNF y suite adversarial | 45 casos en verde; log con cadena de hashes verificable | Local | Pendiente de integración |
+| Demo de los 6 pilares | Guion de 15–20 min con 2–3 escenarios y video de respaldo | Spark | Pendiente |
+| Entrega | `docker compose`, informe técnico, latencia p50/p95 y reporte base vs LoRA | Local + Spark | Arnés listo; números pendientes del jueves |
 
 ### Definición de mejora (no una prueba)
 
@@ -60,6 +61,8 @@ Opcionales, cada uno con su condición:
 | Qwen3.5-9B Q4_K_M | 5,7 GB | Solo si el 1.5B + LoRA no alcanza el umbral de citas/FP del set dorado |
 | bge-reranker-v2-m3 Q4_K_M | 438 MB | Solo si el PoC de HardwareGuard avanza |
 
+Estado 2026-12-03: ambos descargados en la laptop (`~/models-staging/`), verificados por tamaño y SHA-256; pendiente el traslado al Spark por LAN.
+
 **Descartado para esta ventana**: 27B, 35B-A3B, gpt-oss-20b, Qwen2.5-VL-32B, Coder-14B Q8 y cualquier modelo de 100 GB+. Los comandos quedan en el [Anexo A](#anexo-a--checklist-para-la-sesión-de-descargas-en-casa) por si se retoman después.
 
 ## 5. Fase local (laptop, sin GPU)
@@ -73,6 +76,8 @@ Opcionales, cada uno con su condición:
 | UI F-07 | Pantalla de revisión contra API mock | Flujo completo con datos falsos |
 | Arnés del set dorado | Comando único que corre el set contra cualquier endpoint | Mismo comando para 7B base y 1.5B + LoRA |
 | Adversario | 45 casos contra mocks | Verde y sin red |
+
+Estado 2026-12-08: set dorado, arnés, generador del dataset y runbook listos; la UI F-07 y la suite adversarial siguen pendientes. Los comandos y el umbral propuesto están en [10-runbook-ventana-spark.md](./10-runbook-ventana-spark.md).
 
 ### PoC (HardwareGuard, alcance reducido)
 
@@ -116,17 +121,17 @@ Opcionales, cada uno con su condición:
 
 ## 9. Decisiones abiertas
 
-1. **Umbral de mejora del núcleo**: definir antes de la ráfaga el % mínimo de hallazgos con cita y el máximo de FP por PR. Si el 1.5B + LoRA no lo alcanza, se habilita el 9B.
+1. **Umbral de mejora del núcleo**: definir antes de la ráfaga el % mínimo de hallazgos con cita y el máximo de FP por PR. Si el 1.5B + LoRA no lo alcanza, se habilita el 9B. Propuesta concreta en [10-runbook-ventana-spark.md](./10-runbook-ventana-spark.md), §8; pendiente de confirmación.
 2. **Alcance del PoC**: confirmar que SPICE real, KiCAD-MCP y el dataset de 1.500 pares quedan fuera de la primera demo.
 3. **Cuándo se retoma HardwareGuard**: solo después de que el núcleo tenga UI y set dorado en verde.
 
 ## 10. Próximas acciones
 
-1. Definir el umbral de mejora del set dorado (% de citas y FP máximo por PR).
-2. Escribir el set dorado y el esquema del dataset LoRA.
-3. Ráfaga LoRA del 1.5B y evaluación base vs LoRA.
-4. Reentrenar ECC con el split disjunto y evaluar.
-5. Primera ventana del Spark: humo de 1.5B y Gemma 3 4B. No se descarga nada.
+1. Confirmar el umbral propuesto (runbook §8) antes de abrir la ráfaga.
+2. Jueves: correr 7B base y 1.5B + LoRA sobre el set dorado y comparar con `evaluation/compare_runs.mjs`.
+3. Actualizar `08-estado-implementacion.md` y esta hoja de ruta con los números medidos.
+4. UI F-07 contra el orquestador y suite adversarial de 45 casos.
+5. Reentrenar ECC con el split disjunto y evaluar.
 
 ## Anexo A — Checklist para la sesión de descargas (en casa)
 

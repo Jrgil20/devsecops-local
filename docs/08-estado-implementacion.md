@@ -16,9 +16,11 @@ Registro de lo construido al 2026-12-03. Es una foto del código y de las medici
 | 06 · Seguridad | `packages/core/src/security` + `packages/infrastructure/src/audit` | 65 | Secretos, inyección, cadena de auditoría y JSONL persistente con lock |
 | 07 · Mermaid | `packages/core/src/diagram` | 37 | Completado: parser determinista, 6 fixtures y validación de capas |
 | Orquestador | `packages/core/src/application/orchestrator` | 11 | Une secretos, RAG, prompt hardening, LLM y auditoría; falla con `audit` si el log no acepta la entrada |
+| Arnés de evaluación | `packages/evaluation` + `evaluation/` | 26 | Scoring determinista, hold-out, reporte y comparación base vs LoRA |
+| Dataset LoRA | `training/generate_dataset.py` | 12 (Python) | 247 filas: 7 reales, 204 sintéticas y 36 limpias; 0 descartes |
 | Corpus | `corpus/` | 5 (Python) | 17 documentos y validador |
 
-**Total TypeScript: 267 tests. Python: 24 tests.** `pnpm test`, `pnpm typecheck` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
+**Total TypeScript: 296 tests. Python: 51 tests** (31 training, 15 fixtures, 5 corpus). `pnpm test`, `pnpm typecheck` y `pnpm -r build` verdes; en el Spark también, tras `source scripts/env.sh && pnpm -r build`.
 
 ## Mapa de paquetes
 
@@ -69,6 +71,17 @@ proyecto/
 | LLM sin streaming ni TTFT | SSE con `onToken`, `ttftMs`, `stream_options.include_usage`, `response_format` JSON Schema y `DEFAULT_MAX_TOKENS=2048`; mock con streaming determinista. | 13 tests del adaptador y 5 del mock |
 | VLM con imagen cruda | `sanitizeImageBase64`: tipo, tamaño, magic bytes; allowlist estricta de marcadores JPEG (todos los APPn y COM fuera) y EXIF/XMP fuera en WebP; el adaptador falla con `parse` antes del `fetch` si la imagen no es válida. | 14 tests de visión con payloads en APP0/APP1/APP2/APP13/COM y WebP |
 
+## Preparación de la ventana del jueves (2026-12-08)
+
+| Pieza | Cambio | Evidencia |
+|---|---|---|
+| Set dorado v2 | `holdout: [PR-005, PR-007, PR-009]` y validador que exige 2–3 PR conocidos sin duplicados | 15 tests en `fixtures/prs/tests`; 21 defectos intactos |
+| Arnés | `evaluation/run_golden_set.mjs` corre los 10 PR contra cualquier endpoint y escribe `run.json` + `RUN.md`; `compare_runs.mjs` genera base vs LoRA | 26 tests del paquete; autochequeo `--mock perfect` da 21/21, citas 100 %, FP 0 |
+| Scoring con cita obligatoria | Match por PR + archivo + línea ±2; cita válida solo si la evidencia apunta al documento del `id` de la regla; particiones `all`/`train`/`holdout` y p50/p95 | `RunScore` probado con fallos, FP, severidad y latencias |
+| Dataset LoRA | Generador con 11 plantillas, 30 % multi-hallazgo, 15 % diffs limpios, redacción de secretos y compuerta de entropía ≤ 10 % | 247 filas, 247 prompts distintos, 0 descartes; 31 tests Python |
+| Prompt compartido | `training/prompts/review-system-prompt.txt` y `SYSTEM_PROMPT` exportado | Guardia vitest byte a byte |
+| Redacción de rutas | La heurística de entropía ya no redacta rutas con `/` sin marcadores base64 (`+`/`=`): el modelo conserva los archivos del diff | 2 tests nuevos; la ruta que antes se perdía ahora llega completa al prompt |
+
 ## Mediciones en el Spark
 
 | Medición | Resultado |
@@ -108,8 +121,17 @@ pnpm install
 pnpm -r build
 pnpm test
 python3 -m unittest discover -s training/tests
+python3 -m unittest discover -s fixtures/prs/tests
 python3 corpus/validate_corpus.py
 python3 -m unittest discover -s corpus/tests
+```
+
+Set dorado y dataset:
+
+```bash
+python3 fixtures/prs/validate_expected.py
+python3 training/generate_dataset.py --dry-run
+node evaluation/run_golden_set.mjs --mock perfect --label self-check
 ```
 
 En el Spark:
@@ -133,8 +155,10 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 | Pendiente | Estado |
 |---|---|
 | UI web (F-07) | No iniciada |
-| Dataset LoRA (5–10 reales + 150–300 sintéticas) | No generado |
-| Evaluación del 7B contra el set dorado | Pendiente; el E2E con PR-001 ya mostró falsos positivos y 0 citas |
+| Set dorado | Listo: 10 PR, 21 defectos, 3 hold-out y citas obligatorias en el scoring |
+| Dataset LoRA | Generador listo (247 filas); la ráfaga queda para la ventana del jueves |
+| Arnés de evaluación | Listo: comando único para 7B base, 1.5B base y 1.5B + LoRA |
+| Evaluación del 7B y del LoRA | Pendiente de la ventana del jueves; el E2E con PR-001 ya mostró falsos positivos y 0 citas |
 | Verificación de RNF y suite adversarial completa | Pendiente de integración |
 | Demo de los 6 pilares | Pendiente |
 
@@ -146,6 +170,8 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 - El 7B base sigue el JSON pero inventa categorías, no detecta la violación de capas y no cita evidencia; el LoRA y el few-shot deben corregir precisión y citas.
 - El orquestador está probado con fakes, con el 1.5B y con el 7B; falta la UI y la evaluación contra el set dorado.
 - La suite adversarial completa (45 casos) se ejecuta cuando la UI y el orquestador estén conectados de punta a punta.
+- Una ráfaga de 15 min sobre 247 filas entrena formato y citas, no conocimiento del dominio; si el hold-out no sube, la respuesta es más datos o el 9B, no más épocas.
+- La heurística de entropía ya no redacta rutas; un secreto base64 con `/` y sin `+`/`=` quedaría cubierto solo por los patrones nombrados. Es un riesgo residual aceptado y documentado en `security/README.md`.
 
 ## Cierre de sesión 2026-12-03
 
