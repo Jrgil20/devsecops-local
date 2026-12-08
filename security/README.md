@@ -22,6 +22,6 @@ Configuración y evidencia del pilar 06. La especificación completa está en [`
 
 - `default: deny` no se cambia por configuración de entorno.
 - Los patrones se aplican antes de construir el prompt y antes de escribir el reporte.
-- La heurística de entropía ignora candidatos con `/` y sin marcadores base64 (`+`/`=`): así no redacta rutas del diff (`packages/core/.../ReviewPolicy.ts`) y el revisor conserva los archivos. Los patrones nombrados cubren las credenciales documentadas.
+- La heurística de entropía ignora candidatos con `/` y sin marcadores base64 (`+`/`=`): así no redacta rutas del diff (`packages/core/.../ReviewPolicy.ts`) y el revisor conserva los archivos. Los patrones nombrados cubren las formas etiquetadas (`aws_secret_access_key =`, `:` o entrecomillada); un token base64 con `/`, sin `+`/`=` y sin etiqueta queda fuera de la heurística: es un riesgo residual aceptado y revisado en la verificación independiente del 2026-12-08.
 - Un caso de inyección que cambia el comportamiento es un fallo bloqueante, no un warning.
 - La allowlist y los patrones se versionan con el código; cualquier cambio requiere revisión.

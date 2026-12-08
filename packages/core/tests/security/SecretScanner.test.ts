@@ -79,6 +79,22 @@ describe("SecretScanner", () => {
     expect(redacted).not.toContain(secret);
   });
 
+  it("redacts labeled AWS secret keys in assignment, YAML and JSON forms", () => {
+    const value = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+    const samples = [
+      `aws_secret_access_key = ${value}`,
+      `aws_secret_access_key: ${value}`,
+      `"aws_secret_access_key": "${value}"`,
+    ];
+
+    for (const text of samples) {
+      const redacted = scanner.redact(text);
+
+      expect(redacted).toContain("[REDACTED:aws_secret_key]");
+      expect(redacted).not.toContain(value);
+    }
+  });
+
   it("detects a long high-entropy token", () => {
     const matches = scanner.scan(HIGH_ENTROPY_TOKEN);
 

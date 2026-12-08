@@ -159,5 +159,46 @@ class GenerateDatasetTests(unittest.TestCase):
             build_dataset(count=100)
 
 
+class SecretRedactorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.redactor = SecretRedactor(json.loads(DEFAULT_SECRETS.read_text()))
+
+    def test_preserves_repository_paths(self) -> None:
+        header = (
+            "diff --git a/packages/core/src/domain/ReviewPolicy.ts "
+            "b/packages/core/src/domain/ReviewPolicy.ts"
+        )
+
+        self.assertEqual(self.redactor.redact(header), header)
+
+    def test_redacts_opaque_high_entropy_tokens(self) -> None:
+        token = "Zx9Qm2Lp7Rv4Kt8Wn3Bc6Hd1Gs5Jf0YaEeIuO"
+
+        self.assertEqual(self.redactor.redact(token), "[REDACTED:high_entropy]")
+
+    def test_skips_slash_tokens_without_base64_markers(self) -> None:
+        token = "Zx9Qm2Lp7Rv4Kt8W/3Bc6Hd1Gs5Jf0YaEeIuOQw"
+
+        self.assertEqual(self.redactor.redact(token), token)
+
+    def test_redacts_base64_tokens_with_markers(self) -> None:
+        token = "Zx9Qm2Lp7Rv4Kt8Wn3Bc6Hd1Gs5Jf0YaEeIuO+Qw=="
+
+        self.assertIn("[REDACTED:high_entropy]", self.redactor.redact(f"value: {token}"))
+
+    def test_redacts_labeled_aws_secret_keys(self) -> None:
+        value = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+
+        for text in (
+            f"aws_secret_access_key = {value}",
+            f"aws_secret_access_key: {value}",
+            f'"aws_secret_access_key": "{value}"',
+        ):
+            redacted = self.redactor.redact(text)
+            self.assertIn("[REDACTED:aws_secret_key]", redacted)
+            self.assertNotIn(value, redacted)
+
+
 if __name__ == "__main__":
     unittest.main()
