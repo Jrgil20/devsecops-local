@@ -8,8 +8,10 @@ Python 3 standard library only: no PyYAML, no torch, no `pip install`. Tests use
 
 | Path | Purpose |
 |---|---|
+| `generate_dataset.py` | Builds real + synthetic ChatML rows from the golden set and the rule templates. |
 | `validate_dataset.py` | Validates ChatML shape, the JSON review contract and duplicate prompts. |
 | `split_dataset.py` | Deterministic 80/20 split by normalized user prompt (seed 42). |
+| `prompts/review-system-prompt.txt` | Canonical system prompt; a vitest test keeps it identical to the orchestrator constant. |
 | `recipes/qwen2.5-coder-1.5b-review.yaml` | Base model, LoRA shape, schedule and response template. |
 | `tests/` | `unittest` suite for the files above. |
 
@@ -32,6 +34,37 @@ Review contract:
 - The assistant message must contain a JSON object with a `findings` array. A fenced ` ```json ` block is accepted.
 - Every finding must declare `severity` in `blocker | major | minor | nit`.
 - Duplicate user prompts are errors. Comparison ignores case and repeated whitespace.
+
+## Generate the dataset
+
+`generate_dataset.py` builds one ChatML row per training PR and 150–300 synthetic rows from the rule templates:
+
+```bash
+# Audit only: validates every row, checks duplicate prompts and entropy, writes nothing.
+python3 training/generate_dataset.py --dry-run
+
+# Write the dataset (keep it under /tmp; splits and datasets are never committed).
+python3 training/generate_dataset.py --count 240 --seed 42 \
+  --out /tmp/devsecops-training/reviews.jsonl
+```
+
+| Source | Rows | Contents |
+|---|---|---|
+| Real cases | 7 | Every golden-set PR outside the hold-out, with its seeded defects. |
+| Synthetic defects | ~204 | 11 templates across ARCH-001, OWASP-LLM-01/02/03, API-001, STYLE-001 and ADR-005; 30 % carry two findings. |
+| Clean diffs | ~36 | Benign changes whose answer is `{"findings": []}`, to suppress hallucinated findings. |
+
+Guarantees enforced by the generator and its tests:
+
+- every row passes `validate_dataset.py` (zero discarded rows);
+- user prompts are unique after normalization;
+- every `evidenceRefs` entry appears as a `chunk_id` in the user prompt;
+- every `file`/`line` anchor points to an added line of its diff;
+- hold-out PRs never appear;
+- the top three-word prefix of diffs and finding titles stays at or below 10 % (entropy gate);
+- secrets are redacted with the same patterns and entropy rule the scanner applies at inference time.
+
+The user prompt mirrors the orchestrator byte for byte (`<user_query>`, `<untrusted_diff>`, `<untrusted_document_context>`). Multi-turn dialogue is out of scope: the review task is a single-shot system + diff → JSON contract, so the conversational-balance gate does not apply.
 
 ## Commands
 

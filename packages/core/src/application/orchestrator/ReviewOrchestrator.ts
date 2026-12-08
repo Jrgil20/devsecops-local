@@ -24,7 +24,7 @@ const DEFAULT_TOP_K = 5;
 const DEFAULT_MAX_DIFF_CHARS = 12_000;
 const MAX_QUERY_CHARS = 4_000;
 
-const SYSTEM_PROMPT = [
+export const SYSTEM_PROMPT = [
   "You are a senior security and architecture reviewer for a local DevSecOps assistant.",
   "Review the provided unified diff and retrieved document context.",
   "",

@@ -26,7 +26,11 @@ export {
 } from "./security/AuditChain.js";
 export type { AuditChainOptions, AuditPayload } from "./security/AuditChain.js";
 
-export { ORCHESTRATOR_TOOL, ReviewOrchestrator } from "./application/orchestrator/ReviewOrchestrator.js";
+export {
+  ORCHESTRATOR_TOOL,
+  ReviewOrchestrator,
+  SYSTEM_PROMPT,
+} from "./application/orchestrator/ReviewOrchestrator.js";
 export type {
   OrchestratorError,
   ReviewOptions,
