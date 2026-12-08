@@ -3,8 +3,10 @@
 
 The validator uses only the Python standard library. It checks:
 
-* the JSON structure (version, line-numbering mode, ten PR entries, defect
-  fields);
+* the JSON structure (version, line-numbering mode, hold-out partition,
+  ten PR entries, defect fields);
+* that the hold-out partition names two or three known PRs, without
+  duplicates, and that every other PR belongs to the training partition;
 * that the ten expected PR ids ``PR-001`` to ``PR-010`` are present exactly
   once;
 * the seeded defect counts: three already exist in PR-001 and two were
@@ -34,7 +36,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+EXPECTED_VERSION = 2
 EXPECTED_PRS = tuple(f"PR-{index:03d}" for index in range(1, 11))
+EXPECTED_HOLDOUT = ("PR-005", "PR-007", "PR-009")
+HOLDOUT_MIN = 2
+HOLDOUT_MAX = 3
 DEFECTS_PER_PR: dict[str, int] = {
     "PR-001": 3,
     **{pr_id: 2 for pr_id in EXPECTED_PRS[1:]},
@@ -69,11 +75,15 @@ PR_SCHEMA: dict[str, Any] = {
 
 EXPECTED_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "required": ["version", "lineNumbering", "prs"],
+    "required": ["version", "lineNumbering", "holdout", "prs"],
     "additionalProperties": False,
     "properties": {
         "version": {"type": "integer"},
         "lineNumbering": {"type": "string", "enum": ["new-file"]},
+        "holdout": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1},
+        },
         "prs": {"type": "array", "items": PR_SCHEMA},
     },
 }
@@ -306,6 +316,46 @@ def validate_expected(
             )
         )
     rule_ids = load_rule_ids(corpus_dir) if corpus_available else set()
+
+    if data["version"] != EXPECTED_VERSION:
+        violations.append(
+            Violation(
+                str(expected_path),
+                "unsupported_version",
+                f"expected schema version {EXPECTED_VERSION}, found {data['version']}",
+            )
+        )
+
+    holdout: list[str] = data["holdout"]
+    if not HOLDOUT_MIN <= len(holdout) <= HOLDOUT_MAX:
+        violations.append(
+            Violation(
+                str(expected_path),
+                "wrong_holdout_size",
+                f"hold-out must name {HOLDOUT_MIN} to {HOLDOUT_MAX} PRs, "
+                f"found {len(holdout)}",
+            )
+        )
+
+    seen_holdout: set[str] = set()
+    for pr_id in holdout:
+        if pr_id in seen_holdout:
+            violations.append(
+                Violation(
+                    str(expected_path),
+                    "duplicate_holdout",
+                    f"hold-out PR '{pr_id}' appears more than once",
+                )
+            )
+        seen_holdout.add(pr_id)
+        if pr_id not in EXPECTED_PRS:
+            violations.append(
+                Violation(
+                    str(expected_path),
+                    "unknown_holdout",
+                    f"hold-out PR '{pr_id}' is not part of the golden set",
+                )
+            )
 
     prs: list[dict[str, Any]] = data["prs"]
     if len(prs) != len(EXPECTED_PRS):

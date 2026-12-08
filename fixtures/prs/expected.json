@@ -1,6 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "lineNumbering": "new-file",
+  "holdout": [
+    "PR-005",
+    "PR-007",
+    "PR-009"
+  ],
   "prs": [
     {
       "id": "PR-001",

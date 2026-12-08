@@ -4,6 +4,8 @@ Ten unified diffs for evaluating DevSecOps Local. Each PR contains two seeded de
 
 All diffs are TypeScript/JavaScript and describe plausible changes to the review service. Secrets are documentation examples or deliberately fake values, never live credentials.
 
+Schema version 2 declares a **hold-out partition** of three PRs (`PR-005`, `PR-007`, `PR-009`). Those diffs never enter LoRA training; the other seven feed the real half of the dataset. That keeps at least one training PR per defect category while the hold-out stays untouched.
+
 ## Files
 
 | Path | Purpose |
@@ -49,8 +51,9 @@ Severity follows `corpus/style/STYLE-002.md`: a secret or request-content leak i
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "lineNumbering": "new-file",
+  "holdout": ["PR-005", "PR-007", "PR-009"],
   "prs": [
     {
       "id": "PR-002",
@@ -81,17 +84,27 @@ python3 fixtures/prs/validate_expected.py
 python3 -m unittest discover -s fixtures/prs/tests -v
 ```
 
-The validator checks JSON shape, the ten expected PR ids, 21 defects, unique ids, severity values, corpus rule ids, diff file membership, and added-line anchors. It needs no third-party package.
+The validator checks JSON shape, the schema version, the hold-out partition (two or three known PRs, no duplicates), the ten expected PR ids, 21 defects, unique ids, severity values, corpus rule ids, diff file membership, and added-line anchors. It needs no third-party package.
 
 ## Run the evaluation
 
-1. Feed each `PR-NNN.diff` to the assistant as the diff under review, one review per PR.
-2. Keep the returned findings as `{file, line, severity, rule}` tuples.
-3. Match by PR, file, and line; treat a finding within the same hunk and rule as a match only if your scoring policy allows line slack.
-4. Compute `recall = matched_defects / 21` and `precision = matched_findings / total_findings`.
-5. Report false positives and missed defects separately. A layer violation reported at the import line, a secret at the assignment line, and an injection comment at the comment line are exact matches.
+The harness is `evaluation/run_golden_set.mjs`; it runs every PR through the real orchestrator and scores the result.
 
-Because the corpus is cited by rule id, a finding whose rule cannot be resolved is a precision loss, not a recall credit. The expected set never rewards a finding that names a secret value: the description names the pattern and location only.
+```bash
+pnpm -r build
+node evaluation/run_golden_set.mjs --endpoint http://127.0.0.1:8087 --model review --label qwen-7b-base
+node evaluation/run_golden_set.mjs --mock perfect --label self-check   # no model needed
+node evaluation/compare_runs.mjs --base <base/run.json> --candidate <lora/run.json>
+```
+
+Scoring policy:
+
+1. A finding matches a defect when the PR and file are equal and the line is within ±2 of the expected post-image line. Each finding matches at most one defect and each defect at most one finding, nearest first.
+2. A match is **cited** when one resolved evidence ref names the corpus document whose frontmatter `id` is the expected rule (for example `ARCH-001` → `adr/ADR-001.md`). Citation is mandatory for the headline metric.
+3. Unmatched findings are false positives. Findings without a file and line can never match.
+4. The report shows `recall`, `cited recall`, `citation rate`, `precision`, false positives, FP per PR, and latency p50/p95 for all PRs, the training partition, and the hold-out partition.
+
+The expected set never rewards a finding that names a secret value: the description names the pattern and location only.
 
 ## Fixture safety
 

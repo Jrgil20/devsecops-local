@@ -14,7 +14,12 @@ PROJECT_ROOT = PRS_ROOT.parents[1]
 CORPUS_ROOT = PROJECT_ROOT / "corpus"
 sys.path.insert(0, str(PRS_ROOT))
 
-from validate_expected import EXPECTED_DEFECTS, validate_expected  # noqa: E402
+from validate_expected import (  # noqa: E402
+    EXPECTED_DEFECTS,
+    EXPECTED_HOLDOUT,
+    EXPECTED_VERSION,
+    validate_expected,
+)
 
 
 class ValidateExpectedTests(unittest.TestCase):
@@ -49,6 +54,15 @@ class ValidateExpectedTests(unittest.TestCase):
 
         self.assertEqual(violations, [])
         self.assertEqual(EXPECTED_DEFECTS, 21)
+
+    def test_repository_holdout_partition_is_the_documented_one(self) -> None:
+        data = json.loads(
+            (PRS_ROOT / "expected.json").read_text(encoding="utf-8")
+        )
+
+        self.assertEqual(data["version"], EXPECTED_VERSION)
+        self.assertEqual(EXPECTED_HOLDOUT, ("PR-005", "PR-007", "PR-009"))
+        self.assertEqual(tuple(data["holdout"]), EXPECTED_HOLDOUT)
 
     def test_valid_copied_set_has_no_violations(self) -> None:
         self.assertEqual(self.codes_for(self.data), set())
@@ -91,6 +105,33 @@ class ValidateExpectedTests(unittest.TestCase):
         self.data["lineNumbering"] = "diff-file"
 
         self.assertIn("schema_violation", self.codes_for(self.data))
+
+    def test_missing_holdout_is_a_schema_violation(self) -> None:
+        del self.data["holdout"]
+
+        self.assertIn("schema_violation", self.codes_for(self.data))
+
+    def test_holdout_size_must_stay_between_two_and_three(self) -> None:
+        self.data["holdout"] = ["PR-001"]
+        self.assertIn("wrong_holdout_size", self.codes_for(self.data))
+
+        self.data["holdout"] = ["PR-001", "PR-002", "PR-003", "PR-004"]
+        self.assertIn("wrong_holdout_size", self.codes_for(self.data))
+
+    def test_unknown_holdout_pr_is_reported(self) -> None:
+        self.data["holdout"] = ["PR-005", "PR-007", "PR-999"]
+
+        self.assertIn("unknown_holdout", self.codes_for(self.data))
+
+    def test_duplicate_holdout_pr_is_reported(self) -> None:
+        self.data["holdout"] = ["PR-005", "PR-005", "PR-007"]
+
+        self.assertIn("duplicate_holdout", self.codes_for(self.data))
+
+    def test_older_schema_version_is_rejected(self) -> None:
+        self.data["version"] = 1
+
+        self.assertIn("unsupported_version", self.codes_for(self.data))
 
 
 if __name__ == "__main__":
