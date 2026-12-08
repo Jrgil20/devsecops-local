@@ -42,7 +42,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-36 | El set dorado v2 declara `holdout: [PR-005, PR-007, PR-009]` y el scoring exige cita al documento del corpus cuyo `id` de frontmatter es la regla esperada; recall y cited recall se reportan por partición. | Confirmada | Preparación 2026-12-08; S2/S3; `fixtures/prs/expected.json` v2 y `packages/evaluation`. |
 | D-37 | La heurística de entropía ignora candidatos con `/` y sin marcadores base64 (`+`/`=`) para no redactar rutas del diff; los patrones nombrados cubren las formas etiquetadas, y `aws_secret_key` se amplió a `=`/`:` y JSON entrecomillado. | Confirmada | Defecto encontrado al generar el dataset: `packages/core/.../ReviewPolicy.ts` se redactaba como `high_entropy`; 3 tests del escáner y 5 del redactor; nota con el riesgo residual en `security/README.md`. |
 | D-38 | El arnés puntúa por archivo + línea ±2 con asignación uno a uno, exige cita para el recall principal y reporta FP/PR y p50/p95 en el mismo run. | Confirmada | S3; `RunScore`, 26 tests y autochequeo `--mock perfect`. |
-| D-39 | Umbral propuesto: ≥ 9/10 PR con JSON válido, citedRecall de hold-out ≥ 0,50, FP/PR ≤ 1,0 y delta ≥ +0,20 sobre la base. | Pendiente de confirmación | Runbook §8; decide si se habilita el 9B. |
+| D-39 | Umbral de mejora: ≥ 9/10 PR con JSON válido, citedRecall de hold-out ≥ 0,50, FP/PR ≤ 1,0 y delta ≥ +0,20 sobre la base. | Confirmada | Confirmado por el usuario el 2026-12-08; runbook §8; decide si se habilita el 9B. |
 
 ## Preguntas abiertas
 

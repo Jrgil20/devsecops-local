@@ -121,7 +121,7 @@ Estado 2026-12-08: set dorado, arnés, generador del dataset y runbook listos; l
 
 ## 9. Decisiones abiertas
 
-1. **Umbral de mejora del núcleo**: definir antes de la ráfaga el % mínimo de hallazgos con cita y el máximo de FP por PR. Si el 1.5B + LoRA no lo alcanza, se habilita el 9B. Propuesta concreta en [10-runbook-ventana-spark.md](./10-runbook-ventana-spark.md), §8; pendiente de confirmación.
+1. **Umbral de mejora del núcleo**: definido el 2026-12-08 (D-39) y detallado en [10-runbook-ventana-spark.md](./10-runbook-ventana-spark.md), §8. Si el 1.5B + LoRA no lo alcanza, se habilita el 9B.
 2. **Alcance del PoC**: confirmar que SPICE real, KiCAD-MCP y el dataset de 1.500 pares quedan fuera de la primera demo.
 3. **Cuándo se retoma HardwareGuard**: solo después de que el núcleo tenga UI y set dorado en verde.
 

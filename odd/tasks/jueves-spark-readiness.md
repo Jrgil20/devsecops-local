@@ -9,7 +9,7 @@ Objetivo: dejar listos en local el set dorado, el arnés de evaluación y el dat
 - **S3** — Arnés (hoja de ruta §5), verbatim: "Comando único que corre el set contra cualquier endpoint" con aceptación "Mismo comando para 7B base y 1.5B + LoRA". Debe reportar aciertos (recall), falsos positivos por PR, porcentaje de citas correctas y latencia p50/p95, y permitir la tabla base vs LoRA.
 - **S4** — Dataset LoRA (hoja de ruta §3 y §5), verbatim: "5–10 casos reales + 150–300 sintéticos, split por prompt" y "Esquema + generador de plantillas" con aceptación "`--dry-run` sin filas descartadas". Los casos reales salen de los PR de entrenamiento (nunca de los hold-out). El split por prompt lo sigue haciendo `training/split_dataset.py`.
 - **S5** — Runbook de la ventana (hoja de ruta §6), verbatim: "Ensayo de demo y mediciones p50/p95" y §7 "Puertos / memoria". Un documento con preflight, puertos 8087/8089, comandos exactos, criterios de aceptación y fallos conocidos; los scripts no abren SSH.
-- **S6** — Umbral de mejora (hoja de ruta §9.1), verbatim: "definir antes de la ráfaga el % mínimo de hallazgos con cita y el máximo de FP por PR". Se propone un umbral razonado en el runbook y queda marcado para confirmación del usuario antes de entrenar.
+- **S6** — Umbral de mejora (hoja de ruta §9.1), verbatim: "definir antes de la ráfaga el % mínimo de hallazgos con cita y el máximo de FP por PR". Umbral confirmado el 2026-12-08 (D-39) y detallado en el runbook §8.
 
 ## Tasks
 
@@ -34,3 +34,4 @@ Objetivo: dejar listos en local el set dorado, el arnés de evaluación y el dat
 - **L8** — Verificación 2026-12-08: `pnpm -r build` verde; 297 tests TS en 27 archivos; 36 tests de training, 15 de fixtures y 5 de corpus; validador del set dorado 0 violaciones; dataset 247 filas, 247 prompts distintos, 0 descartes, split 198/49; autochequeo del arnés 21/21 con citas 100 % y FP 0; corrida hold-out con 3 PR y 6 defectos.
 - **L9** — Commits: rama `feat/spark-readiness` (ver `git log`); push y PR quedan a decisión del usuario.
 - **L10** — Verificación independiente del cambio de seguridad (2026-12-08): PASS, sin bloqueos y 3 avisos. Medio corregido: el patrón `aws_secret_key` cubría solo `=`, así que las formas YAML/JSON etiquetadas quedaban fuera; se amplió a `=`/`:` y comillas, con tests en TS y en el redactor Python. Bajo corregido: paridad del redactor Python fijada con 5 tests. Bajo aceptado: las rutas absolutas del host tampoco se redactan; no hay requisito de prompt que lo exija.
+- **L11** — Umbral confirmado por el usuario el 2026-12-08 (D-39): ≥ 9/10 PR con JSON válido, citedRecall hold-out ≥ 0,50, FP/PR ≤ 1,0 y delta ≥ +0,20 sobre la base. Se registra en decisiones, runbook y hoja de ruta; no se cambia durante la ventana.

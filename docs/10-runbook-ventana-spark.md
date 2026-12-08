@@ -172,9 +172,9 @@ node evaluation/compare_runs.mjs \
 
 La comparación escribe `COMPARE.md` junto al run del LoRA y muestra `all` y `holdout` con deltas.
 
-## 8. Umbral de mejora (propuesto — confirmar antes de la ráfaga)
+## 8. Umbral de mejora (confirmado 2026-12-08)
 
-La hoja de ruta deja esta decisión abierta: hay que fijar el % mínimo de hallazgos con cita y el máximo de falsos positivos por PR. Propuesta:
+Confirmado por el usuario. No se cambia durante la ventana; si la ráfaga no lo alcanza, la decisión del 9B se toma con los números del reporte.
 
 | Criterio | Umbral | Por qué |
 |---|---|---|
