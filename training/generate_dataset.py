@@ -223,10 +223,12 @@ def build_real_rows(
 ) -> list[dict[str, Any]]:
     holdout = set(expected["holdout"])
     rows: list[dict[str, Any]] = []
+    position = 0
 
     for pr in expected["prs"]:
         if pr["id"] in holdout:
             continue
+        position += 1
 
         diff = redactor.redact((fixtures_dir / pr["file"]).read_text(encoding="utf-8"))
         findings = []
@@ -248,7 +250,12 @@ def build_real_rows(
                 }
             )
 
-        context = context_for(findings, rules, random.Random(pr["id"]))
+        context = context_for(
+            findings,
+            rules,
+            random.Random(pr["id"]),
+            target=(position % MAX_CONTEXT_DOCS) + 1,
+        )
         label_findings(findings, context)
         rows.append(
             make_row(
@@ -271,8 +278,10 @@ def build_synthetic_rows(
     rows: list[dict[str, Any]] = []
     clean_count = max(1, round(count * CLEAN_RATIO))
     defect_count = count - clean_count
+    position = 0
 
     for _ in range(defect_count):
+        position += 1
         first_index = rng.randrange(len(TEMPLATES))
         first = TEMPLATES[first_index](rng)
         cases = [first]
@@ -284,7 +293,9 @@ def build_synthetic_rows(
 
         diff = "".join(diff_for(case, rng) for case in cases)
         findings = [finding_for(case, rules[case.rule]) for case in cases]
-        context = context_for(findings, rules, rng)
+        context = context_for(
+            findings, rules, rng, target=(position % MAX_CONTEXT_DOCS) + 1
+        )
         label_findings(findings, context)
         rows.append(
             make_row(
@@ -375,6 +386,7 @@ def context_for(
     findings: list[dict[str, Any]],
     rules: dict[str, RuleDocument],
     rng: random.Random,
+    target: int | None = None,
 ) -> list[RuleDocument]:
     cited: list[RuleDocument] = []
     for finding in findings:
@@ -387,6 +399,14 @@ def context_for(
         rules, exclude=cited, count=max(0, MAX_CONTEXT_DOCS - len(cited)), rng=rng
     )
     rng.shuffle(context)
+    if target is not None and findings:
+        cited = next(
+            (rule for rule in rules.values() if rule.chunk_id in findings[0]["evidenceRefs"]),
+            None,
+        )
+        if cited in context and 1 <= target <= len(context):
+            index = context.index(cited)
+            context[index], context[target - 1] = context[target - 1], context[index]
     return context
 
 
