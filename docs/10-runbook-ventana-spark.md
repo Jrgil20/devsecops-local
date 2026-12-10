@@ -209,3 +209,20 @@ Los números no se escriben en el README ni en el informe hasta que el run sea v
 - [ ] Actualizar `docs/08-estado-implementacion.md` con los números medidos y los tests nuevos.
 - [ ] Si el resultado es válido, actualizar la tabla de la hoja de ruta §3 con el reporte base vs LoRA.
 - [ ] Dejar 8087 y 8089 libres al terminar.
+
+## 11. Tiempos medidos (2026-12-10)
+
+| Fase | Tiempo medido |
+|---|---|
+| Preflight en el Spark (install + build + 297 tests TS + 36 tests Python + autochequeo) | ~2 min |
+| Servir bge-m3 (8089) y el 7B (8087) hasta health 200 | ~20 s |
+| Set dorado con 7B base, 10 PR | 87 s total (p50 3.5 s, p95 43.3 s) |
+| Set dorado con 1.5B base | 38 s total (p50 1.8 s) |
+| Set dorado con LoRA v1 | 20 s total (p50 1.8 s) |
+| Set dorado con LoRA v1 + JSON schema | 36 s total (p50 2.5 s) |
+| Generar + validar + dividir el dataset (247 filas) | ~3 s |
+| Entrenamiento LoRA (198 filas, 3 épocas, 150 pasos) | 215 s + 23 s de merge |
+| Conversión a GGUF Q4_K_M | ~25 s (quantize 4.3 s) |
+| Comparación base vs LoRA | <1 s |
+
+Una iteración completa (dataset, entrenamiento, conversión y evaluación) cuesta ~5.5 min de cómputo; el preflight ~2 min; la línea base del 7B (~87 s) es la corrida mas lenta por un PR atípico (p95 43 s); el entrenamiento (~4 min) domina el resto.
