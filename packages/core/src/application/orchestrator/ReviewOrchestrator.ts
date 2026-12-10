@@ -43,7 +43,7 @@ export const SYSTEM_PROMPT = [
   '      "message": "what is wrong and why it matters",',
   '      "suggestion": "concrete fix",',
   '      "confidence": 0.0,',
-  '      "file": "optional repository-relative path",',
+  '      "file": "repository-relative path",',
   '      "line": 1,',
   '      "ruleId": "optional rule id from the document context",',
   '      "evidenceRefs": ["required [DOC-n] labels from the document context"]',
@@ -88,6 +88,8 @@ export function buildFindingsSchema(
             "message",
             "suggestion",
             "confidence",
+            "file",
+            "line",
             "evidenceRefs",
           ],
           properties: {

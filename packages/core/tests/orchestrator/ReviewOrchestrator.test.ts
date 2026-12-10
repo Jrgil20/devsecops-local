@@ -242,6 +242,8 @@ describe("ReviewOrchestrator", () => {
         "message",
         "suggestion",
         "confidence",
+        "file",
+        "line",
         "evidenceRefs",
       ]),
     );
