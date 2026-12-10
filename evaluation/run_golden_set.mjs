@@ -155,7 +155,7 @@ async function buildReviewPort(settings) {
           index: hybrid,
           chunks: embedded,
           rerankerUrl: "http://127.0.0.1:8092/v1/rerank",
-          llmUrl: "http://127.0.0.1:8093/v1/chat/completions",
+          llmUrl: settings.routerEndpoint,
         })
       : hybrid;
   const orchestrator = new ReviewOrchestrator({
@@ -245,6 +245,7 @@ function parseArgs(argv) {
     mock: null,
     resolveRuleIds: false,
     retriever: "hybrid",
+    routerEndpoint: "http://127.0.0.1:8093/v1/chat/completions",
     topK: 5,
     maxDiffChars: 6000,
     timeoutMs: 180000,
@@ -284,6 +285,9 @@ function parseArgs(argv) {
         break;
       case "--retriever":
         settings.retriever = requireValue(argv, ++index, flag);
+        break;
+      case "--router-endpoint":
+        settings.routerEndpoint = requireValue(argv, ++index, flag);
         break;
       case "--top-k":
         settings.topK = positiveInteger(requireValue(argv, ++index, flag), flag);
@@ -361,6 +365,7 @@ Options:
   --holdout-only              evaluate only the hold-out PRs
   --resolve-rule-ids          attach the retrieved rule document named by ruleId
   --retriever <hybrid|fused>  retrieval pipeline (default hybrid)
+  --router-endpoint <url>     chat completions URL for risks+router (default 8093)
   --top-k <n>                 retrieved chunks per review (default 5)
   --max-diff-chars <n>        diff budget per review (default 6000)
   --timeout-ms <n>            LLM timeout (default 180000)
