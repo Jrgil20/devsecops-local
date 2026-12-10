@@ -197,6 +197,44 @@ describe("ReviewOrchestrator", () => {
     expect(request.user).toContain(RAG_CHUNK.text);
   });
 
+  it("requests schema-constrained JSON from the inference engine", async () => {
+    const { orchestrator, inference } = createHarness({
+      retrieval: new FakeRetrieval(ok([RAG_CHUNK])),
+    });
+
+    await orchestrator.review(makeCase("+const answer = 42;"));
+
+    const request = inference.requests[0];
+    if (request === undefined) {
+      throw new Error("expected the inference engine to be called");
+    }
+
+    const schema = request.jsonSchema as {
+      readonly type?: string;
+      readonly required?: readonly string[];
+      readonly properties?: {
+        readonly findings?: {
+          readonly items?: {
+            readonly required?: readonly string[];
+            readonly properties?: Readonly<Record<string, { readonly enum?: readonly string[] }>>;
+          };
+        };
+      };
+    };
+
+    expect(schema?.type).toBe("object");
+    expect(schema.required).toContain("findings");
+    expect(schema.properties?.findings?.items?.required).toEqual(
+      expect.arrayContaining(["severity", "title", "message", "suggestion"]),
+    );
+    expect(schema.properties?.findings?.items?.properties?.severity?.enum).toEqual([
+      "blocker",
+      "major",
+      "minor",
+      "nit",
+    ]);
+  });
+
   it("redacts secrets before building any prompt", async () => {
     const diff = `+const token = "${GITHUB_PAT}";\n+console.log(token);`;
     const { orchestrator, inference, retrieval } = createHarness();

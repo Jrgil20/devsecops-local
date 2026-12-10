@@ -58,6 +58,35 @@ export const SYSTEM_PROMPT = [
   "- Return an empty findings array when nothing is wrong.",
 ].join("\n");
 
+export const FINDINGS_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["findings"],
+  properties: {
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["severity", "title", "message", "suggestion"],
+        properties: {
+          severity: {
+            type: "string",
+            enum: ["blocker", "major", "minor", "nit"],
+          },
+          title: { type: "string" },
+          message: { type: "string" },
+          suggestion: { type: "string" },
+          confidence: { type: "number" },
+          file: { type: "string" },
+          line: { type: "integer" },
+          evidenceRefs: { type: "array", items: { type: "string" } },
+        },
+      },
+    },
+  },
+};
+
 export interface ReviewOrchestratorDeps {
   readonly inference: IInferenceEngine;
   readonly retrieval: IRetrievalIndex;
@@ -166,6 +195,7 @@ export class ReviewOrchestrator {
         this.#deps.injection,
       ),
       temperature: 0,
+      jsonSchema: FINDINGS_JSON_SCHEMA,
     };
 
     const completed = await this.#deps.inference.complete(request);
