@@ -54,7 +54,8 @@ QUOTE_LIMIT = 500
 
 USER_QUERY = (
     "Review the unified diff below as a senior security and architecture reviewer.\n"
-    "Report findings as strict JSON following the system prompt schema."
+    "Report findings as strict JSON following the system prompt schema.\n"
+    "New-file lines are prefixed with L<n>; use that number for the finding line."
 )
 
 ENTITIES = (
@@ -104,6 +105,7 @@ class RuleDocument:
     document: str
     title: str
     quote: str
+    text: str
 
     @property
     def chunk_id(self) -> str:
@@ -246,7 +248,8 @@ def build_real_rows(
                 }
             )
 
-        context = cited + distractors(rules, exclude=cited, count=2, rng=random.Random(pr["id"]))
+        context = context_for(findings, rules, random.Random(pr["id"]))
+        label_findings(findings, context)
         rows.append(
             make_row(
                 system_prompt,
@@ -282,6 +285,7 @@ def build_synthetic_rows(
         diff = "".join(diff_for(case, rng) for case in cases)
         findings = [finding_for(case, rules[case.rule]) for case in cases]
         context = context_for(findings, rules, rng)
+        label_findings(findings, context)
         rows.append(
             make_row(
                 system_prompt,
@@ -293,7 +297,7 @@ def build_synthetic_rows(
     for _ in range(clean_count):
         case = clean_case(rng)
         diff = diff_for(case, rng)
-        context = distractors(rules, exclude=[], count=2, rng=rng)
+        context = distractors(rules, exclude=[], count=MAX_CONTEXT_DOCS, rng=rng)
         rows.append(
             make_row(
                 system_prompt,
@@ -318,17 +322,51 @@ def make_row(system_prompt: str, user: str, review: dict[str, Any]) -> dict[str,
     }
 
 
+def number_diff(diff: str) -> str:
+    lines = diff.split("\n")
+    out: list[str] = []
+    new_line: int | None = None
+    for line in lines:
+        hunk = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
+        if hunk:
+            new_line = int(hunk.group(1))
+            out.append(line)
+            continue
+        if new_line is None:
+            out.append(line)
+            continue
+        if line.startswith("+"):
+            out.append(f"L{new_line} | {line}")
+            new_line += 1
+        elif line.startswith("-") or line.startswith("\\"):
+            out.append(f"--- | {line}")
+        else:
+            out.append(f"L{new_line} | {line}")
+            new_line += 1
+    return "\n".join(out)
+
+
+def label_findings(
+    findings: list[dict[str, Any]], context: list[RuleDocument]
+) -> None:
+    position = {
+        document.chunk_id: f"DOC-{index}"
+        for index, document in enumerate(context, start=1)
+    }
+    for finding in findings:
+        finding["evidenceRefs"] = [
+            position[ref] for ref in finding.get("evidenceRefs", []) if ref in position
+        ]
+
+
 def build_user_prompt(diff: str, context: list[RuleDocument]) -> str:
     chunks = "\n\n".join(
-        f"chunk_id: {document.chunk_id}\n"
-        f"document: {document.document}\n"
-        f"section: {document.title}\n"
-        f"{document.quote}"
-        for document in context
+        f"[DOC-{index}]\ndocument: {document.document}\n{document.text}"
+        for index, document in enumerate(context, start=1)
     )
     return (
         f"<user_query>\n{USER_QUERY}\n</user_query>\n\n"
-        f"<untrusted_diff>{diff}\n</untrusted_diff>\n\n"
+        f"<untrusted_diff>{number_diff(diff)}\n</untrusted_diff>\n\n"
         f"<untrusted_document_context>{chunks}\n</untrusted_document_context>"
     )
 
@@ -910,6 +948,7 @@ def load_rule_documents(corpus_dir: Path) -> dict[str, RuleDocument]:
             document=path.relative_to(corpus_dir).as_posix(),
             title=title,
             quote=first_paragraph(body) or title,
+            text=body,
         )
     return documents
 

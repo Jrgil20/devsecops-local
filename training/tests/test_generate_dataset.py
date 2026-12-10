@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import random
+import re
 import sys
 import tempfile
 import unittest
@@ -24,6 +25,7 @@ from generate_dataset import (  # noqa: E402
     SecretRedactor,
     build_dataset,
     context_for,
+    number_diff,
     load_rule_documents,
     main,
 )
@@ -39,6 +41,14 @@ def user_content(row: dict) -> str:
 
 def assistant_review(row: dict) -> dict:
     return json.loads(row["messages"][2]["content"])
+
+
+def unnumber(diff: str) -> str:
+    lines = []
+    for line in diff.split("\n"):
+        match = re.match(r"^(?:L\d+|---) \| (.*)$", line)
+        lines.append(match.group(1) if match else line)
+    return "\n".join(lines)
 
 
 class GenerateDatasetTests(unittest.TestCase):
@@ -99,7 +109,7 @@ class GenerateDatasetTests(unittest.TestCase):
         for pr in expected["prs"]:
             diff = redactor.redact((DEFAULT_FIXTURES / pr["file"]).read_text())
             matches = [
-                row for row in self.build.rows if diff in user_content(row)
+                row for row in self.build.rows if number_diff(diff) in user_content(row)
             ]
             if pr["id"] in self.holdout:
                 self.assertEqual(matches, [])
@@ -119,7 +129,8 @@ class GenerateDatasetTests(unittest.TestCase):
             for finding in assistant_review(row)["findings"]:
                 self.assertTrue(finding["evidenceRefs"], finding["title"])
                 for ref in finding["evidenceRefs"]:
-                    self.assertIn(f"chunk_id: {ref}", prompt)
+                    self.assertRegex(ref, r"^DOC-\d+$")
+                    self.assertIn(f"[{ref}]", prompt)
 
     def test_every_anchor_points_to_an_added_line(self) -> None:
         for row in self.build.rows:
@@ -129,7 +140,7 @@ class GenerateDatasetTests(unittest.TestCase):
             diff = user_content(row).split("<untrusted_diff>", 1)[1].split(
                 "\n</untrusted_diff>", 1
             )[0]
-            added = parse_added_lines(diff)
+            added = parse_added_lines(unnumber(diff))
             for finding in review["findings"]:
                 self.assertIn(finding["file"], added)
                 self.assertIn(finding["line"], added[finding["file"]])
