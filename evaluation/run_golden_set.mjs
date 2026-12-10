@@ -158,7 +158,11 @@ async function buildReviewPort(settings) {
     log(`reviewing ${prId} (${diff.length} chars)`);
     return orchestrator.review(
       { id: prId, repositoryPath: root, diff, images: [] },
-      { topK: settings.topK, maxDiffChars: settings.maxDiffChars },
+      {
+        topK: settings.topK,
+        maxDiffChars: settings.maxDiffChars,
+        resolveRuleIds: settings.resolveRuleIds,
+      },
     );
   };
 }
@@ -227,6 +231,7 @@ function parseArgs(argv) {
     prs: [],
     holdoutOnly: false,
     mock: null,
+    resolveRuleIds: false,
     topK: 5,
     maxDiffChars: 6000,
     timeoutMs: 180000,
@@ -260,6 +265,9 @@ function parseArgs(argv) {
         break;
       case "--holdout-only":
         settings.holdoutOnly = true;
+        break;
+      case "--resolve-rule-ids":
+        settings.resolveRuleIds = true;
         break;
       case "--top-k":
         settings.topK = positiveInteger(requireValue(argv, ++index, flag), flag);
@@ -335,6 +343,7 @@ Options:
   --out <dir>                 output directory (default evaluation/runs/<timestamp>)
   --pr <PR-NNN>               evaluate one PR (repeatable)
   --holdout-only              evaluate only the hold-out PRs
+  --resolve-rule-ids          attach the retrieved rule document named by ruleId
   --top-k <n>                 retrieved chunks per review (default 5)
   --max-diff-chars <n>        diff budget per review (default 6000)
   --timeout-ms <n>            LLM timeout (default 180000)

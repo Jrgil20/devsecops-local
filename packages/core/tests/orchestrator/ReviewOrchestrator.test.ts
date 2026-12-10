@@ -193,7 +193,8 @@ describe("ReviewOrchestrator", () => {
     expect(instructionBlocks).toHaveLength(1);
     expect(request.user).toContain("<untrusted_diff>+const answer = 42;");
     expect(request.user).toContain("<untrusted_document_context>");
-    expect(request.user).toContain(RAG_CHUNK.id);
+    expect(request.user).toContain("[DOC-1]");
+    expect(request.user).toContain(`document: ${RAG_CHUNK.document}`);
     expect(request.user).toContain(RAG_CHUNK.text);
   });
 
@@ -216,7 +217,16 @@ describe("ReviewOrchestrator", () => {
         readonly findings?: {
           readonly items?: {
             readonly required?: readonly string[];
-            readonly properties?: Readonly<Record<string, { readonly enum?: readonly string[] }>>;
+            readonly properties?: Readonly<
+              Record<
+                string,
+                {
+                  readonly enum?: readonly string[];
+                  readonly minItems?: number;
+                  readonly items?: { readonly enum?: readonly string[] };
+                }
+              >
+            >;
           };
         };
       };
@@ -224,19 +234,123 @@ describe("ReviewOrchestrator", () => {
 
     expect(schema?.type).toBe("object");
     expect(schema.required).toContain("findings");
-    expect(schema.properties?.findings?.items?.required).toEqual(
-      expect.arrayContaining(["severity", "title", "message", "suggestion", "evidenceRefs"]),
+    const items = schema.properties?.findings?.items;
+    expect(items?.required).toEqual(
+      expect.arrayContaining([
+        "severity",
+        "title",
+        "message",
+        "suggestion",
+        "confidence",
+        "evidenceRefs",
+      ]),
     );
-    expect(schema.properties?.findings?.items?.properties?.severity?.enum).toEqual([
+    expect(items?.properties?.["severity"]?.enum).toEqual([
       "blocker",
       "major",
       "minor",
       "nit",
     ]);
-    const refs = schema.properties?.findings?.items?.properties?.["evidenceRefs"] as
-      | { readonly minItems?: number }
-      | undefined;
-    expect(refs?.minItems).toBe(1);
+    expect(items?.properties?.["evidenceRefs"]?.items?.enum).toEqual(["DOC-1"]);
+    expect(items?.properties?.["evidenceRefs"]?.minItems).toBe(1);
+    const keys = Object.keys(items?.properties ?? {});
+    expect(keys[keys.length - 1]).toBe("evidenceRefs");
+  });
+
+  it("maps DOC-n citations to the retrieved chunk", async () => {
+    const response = JSON.stringify({
+      findings: [
+        {
+          severity: "minor",
+          title: "Mapped citation",
+          message: "The finding cites the first document.",
+          suggestion: "Keep the citation.",
+          confidence: 0.5,
+          evidenceRefs: ["DOC-1"],
+        },
+      ],
+    });
+    const { orchestrator } = createHarness({
+      inference: new FakeInference(completion(response)),
+      retrieval: new FakeRetrieval(ok([RAG_CHUNK])),
+    });
+
+    const result = await orchestrator.review(makeCase("+const value = 1;"));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected a successful review");
+    }
+    expect(result.value.findings[0]?.evidence[0]?.ref).toBe(RAG_CHUNK.id);
+  });
+
+  it("resolves ruleId against the retrieved rule document only when enabled", async () => {
+    const ruleChunk: RetrievedChunk = {
+      id: "architecture/ARCH-001.md#rule#0",
+      document: "architecture/ARCH-001.md",
+      section: "Rule",
+      text: "The dependency rule points inward.",
+      score: 0.9,
+    };
+    const response = JSON.stringify({
+      findings: [
+        {
+          severity: "major",
+          title: "Rule resolution",
+          message: "The finding names the architecture rule.",
+          suggestion: "Apply the rule.",
+          confidence: 0.8,
+          ruleId: "ARCH-001",
+          evidenceRefs: ["DOC-1"],
+        },
+      ],
+    });
+    const { orchestrator } = createHarness({
+      inference: new FakeInference(completion(response)),
+      retrieval: new FakeRetrieval(ok([RAG_CHUNK, ruleChunk])),
+    });
+
+    const plain = await orchestrator.review(makeCase("+const value = 1;"));
+    const resolved = await orchestrator.review(makeCase("+const value = 1;"), {
+      resolveRuleIds: true,
+    });
+
+    expect(plain.ok && plain.value.findings[0]?.evidence.map((item) => item.ref)).toEqual([
+      RAG_CHUNK.id,
+    ]);
+    const refs = resolved.ok
+      ? resolved.value.findings[0]?.evidence.map((item) => item.ref)
+      : [];
+    expect(refs).toEqual([RAG_CHUNK.id, ruleChunk.id]);
+  });
+
+  it("discards findings without a valid citation when rule resolution is enabled", async () => {
+    const response = JSON.stringify({
+      findings: [
+        {
+          severity: "minor",
+          title: "Unresolved",
+          message: "The citation does not exist.",
+          suggestion: "Drop it.",
+          confidence: 0.4,
+          evidenceRefs: ["UNKNOWN"],
+        },
+      ],
+    });
+    const { orchestrator } = createHarness({
+      inference: new FakeInference(completion(response)),
+      retrieval: new FakeRetrieval(ok([RAG_CHUNK])),
+    });
+
+    const result = await orchestrator.review(makeCase("+const value = 1;"), {
+      resolveRuleIds: true,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      throw new Error("expected a successful review");
+    }
+    expect(result.value.findings).toHaveLength(0);
   });
 
   it("redacts secrets before building any prompt", async () => {
