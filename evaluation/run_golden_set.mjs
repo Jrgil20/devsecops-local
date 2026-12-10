@@ -148,7 +148,7 @@ async function buildReviewPort(settings) {
   });
   const orchestrator = new ReviewOrchestrator({
     inference: llm,
-    retrieval: new HybridIndex(embedded),
+    retrieval: new HybridIndex(embedded, { embeddingEngine: embeddings }),
     secrets,
     injection: new InjectionGuard(),
     audit: new AuditChain(),
