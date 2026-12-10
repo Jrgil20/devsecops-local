@@ -21,13 +21,17 @@ target_modules:
 
 # Training schedule (rows carry full rule documents, so sequence length is 8k)
 num_train_epochs: 3
-learning_rate: 2.0e-4
+learning_rate: 1.0e-4
 batch_size: 1
 grad_accum_steps: 8
-warmup_ratio: 0.05
+warmup_ratio: 0.1
 weight_decay: 0.01
+lr_scheduler: "cosine"
+gradient_checkpointing: true
 max_seq_len: 8192
 max_time_minutes: 45
+eval_dataset: "/home/ucab-spark1/devsecops-local/training/datasets/holdout-v3.jsonl"
+output_dir: "/home/ucab-spark1/models/devsecops-review-4b"
 
 # Prompt formatting and packaging
 response_template: "<|im_start|>assistant\n"
