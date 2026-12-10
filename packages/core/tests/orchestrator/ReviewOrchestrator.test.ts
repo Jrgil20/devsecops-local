@@ -258,7 +258,7 @@ describe("ReviewOrchestrator", () => {
       };
     };
 
-    expect(request.maxTokens).toBe(4096);
+    expect(request.maxTokens).toBe(8192);
     expect(schema?.type).toBe("object");
     expect(schema.required).toContain("findings");
     const items = schema.properties?.findings?.items;
