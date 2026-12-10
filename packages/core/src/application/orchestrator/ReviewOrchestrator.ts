@@ -79,6 +79,7 @@ export function buildFindingsSchema(
     properties: {
       findings: {
         type: "array",
+        maxItems: 8,
         items: {
           type: "object",
           additionalProperties: false,
@@ -97,12 +98,12 @@ export function buildFindingsSchema(
               type: "string",
               enum: ["blocker", "major", "minor", "nit"],
             },
-            title: { type: "string" },
-            message: { type: "string" },
-            suggestion: { type: "string" },
+            title: { type: "string", minLength: 1 },
+            message: { type: "string", minLength: 1 },
+            suggestion: { type: "string", minLength: 1 },
             confidence: { type: "number", minimum: 0, maximum: 1 },
             file: { type: "string" },
-            line: { type: "integer" },
+            line: { type: "integer", minimum: 1 },
             ...(ruleIds.length === 0
               ? {}
               : { ruleId: { type: "string", enum: ruleIds } }),
