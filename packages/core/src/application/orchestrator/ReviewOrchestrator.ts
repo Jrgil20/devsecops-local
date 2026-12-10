@@ -68,7 +68,7 @@ export const FINDINGS_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["severity", "title", "message", "suggestion"],
+        required: ["severity", "title", "message", "suggestion", "evidenceRefs"],
         properties: {
           severity: {
             type: "string",
@@ -80,7 +80,11 @@ export const FINDINGS_JSON_SCHEMA = {
           confidence: { type: "number" },
           file: { type: "string" },
           line: { type: "integer" },
-          evidenceRefs: { type: "array", items: { type: "string" } },
+          evidenceRefs: {
+            type: "array",
+            minItems: 1,
+            items: { type: "string" },
+          },
         },
       },
     },

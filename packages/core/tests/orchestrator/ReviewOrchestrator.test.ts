@@ -225,7 +225,7 @@ describe("ReviewOrchestrator", () => {
     expect(schema?.type).toBe("object");
     expect(schema.required).toContain("findings");
     expect(schema.properties?.findings?.items?.required).toEqual(
-      expect.arrayContaining(["severity", "title", "message", "suggestion"]),
+      expect.arrayContaining(["severity", "title", "message", "suggestion", "evidenceRefs"]),
     );
     expect(schema.properties?.findings?.items?.properties?.severity?.enum).toEqual([
       "blocker",
@@ -233,6 +233,10 @@ describe("ReviewOrchestrator", () => {
       "minor",
       "nit",
     ]);
+    const refs = schema.properties?.findings?.items?.properties?.["evidenceRefs"] as
+      | { readonly minItems?: number }
+      | undefined;
+    expect(refs?.minItems).toBe(1);
   });
 
   it("redacts secrets before building any prompt", async () => {
