@@ -231,12 +231,13 @@ export class ReviewOrchestrator {
     const request: InferenceRequest = {
       system: SYSTEM_PROMPT,
       user: buildUserPrompt(
-        boundedDiff,
+        numberDiff(boundedDiff),
         formatContext(chunks),
         this.#deps.injection,
       ),
       temperature: 0,
       maxTokens: 4096,
+      enableThinking: false,
       jsonSchema: buildFindingsSchema(documentLabels, ruleIds),
     };
 
@@ -327,6 +328,36 @@ function auditFailure(): OrchestratorError {
   };
 }
 
+export function numberDiff(diff: string): string {
+  const lines = diff.split("\n");
+  const numbered: string[] = [];
+  let newLine: number | null = null;
+  for (const line of lines) {
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (hunk !== null) {
+      newLine = Number(hunk[1]);
+      numbered.push(line);
+      continue;
+    }
+    if (newLine === null) {
+      numbered.push(line);
+      continue;
+    }
+    if (line.startsWith("+")) {
+      numbered.push(`L${newLine} | ${line}`);
+      newLine += 1;
+    } else if (line.startsWith("-")) {
+      numbered.push(`--- | ${line}`);
+    } else if (line.startsWith("\\")) {
+      numbered.push(`--- | ${line}`);
+    } else {
+      numbered.push(`L${newLine} | ${line}`);
+      newLine += 1;
+    }
+  }
+  return numbered.join("\n");
+}
+
 function buildUserPrompt(
   diff: string,
   documentContext: string,
@@ -336,6 +367,7 @@ function buildUserPrompt(
     "<user_query>",
     "Review the unified diff below as a senior security and architecture reviewer.",
     "Report findings as strict JSON following the system prompt schema.",
+    "New-file lines are prefixed with L<n>; use that number for the finding line.",
     "</user_query>",
     "",
     injection.wrap("diff", diff),

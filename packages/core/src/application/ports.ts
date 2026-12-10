@@ -6,6 +6,8 @@ export interface InferenceRequest {
   readonly user: string;
   readonly maxTokens?: number;
   readonly temperature?: number;
+  /** When false, llama-server disables reasoning for chat templates that support it. */
+  readonly enableThinking?: boolean;
   /** Optional JSON Schema forwarded to llama-server as a strict response format. */
   readonly jsonSchema?: Readonly<Record<string, unknown>>;
   /** Streaming callback; when present the adapter requests an SSE stream. */

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { ReviewOrchestrator } from "../../src/application/orchestrator/ReviewOrchestrator.js";
+import { numberDiff, ReviewOrchestrator } from "../../src/application/orchestrator/ReviewOrchestrator.js";
 import type {
   IAuditLog,
   InferenceCompletion,
@@ -122,6 +122,32 @@ function createHarness(options: HarnessOptions = {}) {
 
   return { orchestrator, inference, retrieval, audit };
 }
+
+describe("numberDiff", () => {
+  it("numbers new-file lines and leaves deletions unnumbered", () => {
+    const diff = [
+      "--- a/x.ts",
+      "+++ b/x.ts",
+      "@@ -1,2 +10,3 @@",
+      " context",
+      "-old",
+      "+new",
+      "+added",
+    ].join("\n");
+
+    expect(numberDiff(diff)).toBe(
+      [
+        "--- a/x.ts",
+        "+++ b/x.ts",
+        "@@ -1,2 +10,3 @@",
+        "L10 |  context",
+        "--- | -old",
+        "L11 | +new",
+        "L12 | +added",
+      ].join("\n"),
+    );
+  });
+});
 
 describe("ReviewOrchestrator", () => {
   it("returns findings sorted by severity and strips markdown fences", async () => {

@@ -297,6 +297,9 @@ export class LlamaServerInferenceAdapter implements IInferenceEngine {
       temperature: normalizeTemperature(request.temperature),
       stream: streaming,
       ...(streaming ? { stream_options: { include_usage: true } } : {}),
+      ...(request.enableThinking === undefined
+        ? {}
+        : { chat_template_kwargs: { enable_thinking: request.enableThinking } }),
       ...(request.jsonSchema === undefined
         ? {}
         : {
