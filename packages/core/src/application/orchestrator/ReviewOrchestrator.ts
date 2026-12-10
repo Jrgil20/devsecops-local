@@ -236,6 +236,7 @@ export class ReviewOrchestrator {
         this.#deps.injection,
       ),
       temperature: 0,
+      maxTokens: 4096,
       jsonSchema: buildFindingsSchema(documentLabels, ruleIds),
     };
 

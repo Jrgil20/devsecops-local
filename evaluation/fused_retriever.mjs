@@ -119,6 +119,11 @@ export async function buildFusedRetriever({
   for (const chunk of chunks) {
     if (!chunkByDoc.has(chunk.document)) chunkByDoc.set(chunk.document, chunk);
   }
+  const docText = new Map();
+  for (const file of await collect(corpusDir)) {
+    const text = await readFile(file, "utf8");
+    docText.set(relative(corpusDir, file), text.replace(/^---\n[\s\S]*?\n---\n/, ""));
+  }
 
   return {
     async search({ text, k }) {
@@ -126,13 +131,22 @@ export async function buildFusedRetriever({
         return { ok: false, error: { kind: "invalid_query", message: "empty query" } };
       }
       try {
-        const risksPass = await llm(
-          llmUrl,
-          "Eres un revisor senior de seguridad y arquitectura. Dado un diff, devuelve entre 3 y 5 frases cortas (maximo 15 palabras) describiendo riesgos concretos de seguridad, arquitectura, estilo, errores o async. No cites documentos ni reglas. Responde solo JSON.",
-          text,
-          riskSchema,
-          400,
-        );
+        const [risksPass, routerPass] = await Promise.all([
+          llm(
+            llmUrl,
+            "Eres un revisor senior de seguridad y arquitectura. Dado un diff, devuelve entre 3 y 5 frases cortas (maximo 15 palabras) describiendo riesgos concretos de seguridad, arquitectura, estilo, errores o async. No cites documentos ni reglas. Responde solo JSON.",
+            text,
+            riskSchema,
+            400,
+          ),
+          llm(
+            llmUrl,
+            "Eres un router de retrieval. Dado un diff y un manifiesto normativo (docId | titulo | H2/H3 | clausulas), selecciona los 5 docId mas relevantes en orden. Responde solo JSON.",
+            `MANIFIESTO:\n${manifest}\n\nDIFF:\n${text}`,
+            routerSchema,
+            200,
+          ),
+        ]);
         const risks = risksPass?.risks ?? [];
         const rrf = new Map();
         const pool = new Map();
@@ -164,13 +178,6 @@ export async function buildFusedRetriever({
           }
         }
 
-        const routerPass = await llm(
-          llmUrl,
-          "Eres un router de retrieval. Dado un diff y un manifiesto normativo (docId | titulo | H2/H3 | clausulas), selecciona los 5 docId mas relevantes en orden. Responde solo JSON.",
-          `MANIFIESTO:\n${manifest}\n\nDIFF:\n${text}`,
-          routerSchema,
-          200,
-        );
         const orderB = (routerPass?.docIds ?? [])
           .map((id) => ruleToDoc.get(id))
           .filter(Boolean);
@@ -182,10 +189,16 @@ export async function buildFusedRetriever({
 
         const items = [];
         for (const document of order) {
-          const chunk =
-            poolItems.find((item) => item.document === document) ??
-            chunkByDoc.get(document);
-          if (chunk) items.push(chunk);
+          const base =
+            chunkByDoc.get(document) ??
+            poolItems.find((item) => item.document === document);
+          if (!base) continue;
+          items.push({
+            ...base,
+            id: `${document}#full#0`,
+            section: "Documento completo",
+            text: docText.get(document) ?? base.text,
+          });
           if (items.length >= k) break;
         }
         if (items.length === 0) return index.search({ text, k });
