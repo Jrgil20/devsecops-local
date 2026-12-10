@@ -49,7 +49,7 @@ MIN_SYNTHETIC = 150
 MAX_SYNTHETIC = 300
 CLEAN_RATIO = 0.15
 MULTI_FINDING_RATIO = 0.30
-MAX_CONTEXT_DOCS = 3
+MAX_CONTEXT_DOCS = 5
 QUOTE_LIMIT = 500
 
 USER_QUERY = (
@@ -345,9 +345,11 @@ def context_for(
         )
         if document not in cited:
             cited.append(document)
-    return cited + distractors(
+    context = cited + distractors(
         rules, exclude=cited, count=max(0, MAX_CONTEXT_DOCS - len(cited)), rng=rng
     )
+    rng.shuffle(context)
+    return context
 
 
 def distractors(

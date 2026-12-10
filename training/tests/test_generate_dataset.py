@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import random
 import sys
 import tempfile
 import unittest
@@ -22,6 +23,8 @@ from generate_dataset import (  # noqa: E402
     DEFAULT_SECRETS,
     SecretRedactor,
     build_dataset,
+    context_for,
+    load_rule_documents,
     main,
 )
 from validate_dataset import validate_file, validate_row  # noqa: E402
@@ -45,6 +48,18 @@ class GenerateDatasetTests(unittest.TestCase):
         cls.holdout = set(
             json.loads((DEFAULT_FIXTURES / "expected.json").read_text())["holdout"]
         )
+
+    def test_context_does_not_always_put_the_cited_document_first(self) -> None:
+        rules = load_rule_documents(DEFAULT_CORPUS)
+        cited = next(iter(rules.values()))
+        findings = [{"evidenceRefs": [cited.chunk_id]}]
+        first = {
+            context_for(findings, rules, random.Random(seed))[0].rule
+            for seed in range(20)
+        }
+
+        self.assertIn(cited.rule, first)
+        self.assertGreater(len(first), 1)
 
     def test_build_is_valid_and_within_the_declared_ranges(self) -> None:
         stats = self.build.stats
