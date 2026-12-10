@@ -21,6 +21,7 @@ import {
   LlamaServerInferenceAdapter,
 } from "../packages/infrastructure/dist/index.js";
 import { HybridIndex, chunkMarkdown } from "../packages/rag/dist/index.js";
+import { buildFusedRetriever } from "./fused_retriever.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const CORPUS_DIR = join(root, "corpus");
@@ -146,9 +147,20 @@ async function buildReviewPort(settings) {
     minLength: secretsConfig.entropy.min_length,
     minEntropyBitsPerChar: secretsConfig.entropy.min_entropy_bits_per_char,
   });
+  const hybrid = new HybridIndex(embedded, { embeddingEngine: embeddings });
+  const retrieval =
+    settings.retriever === "fused"
+      ? await buildFusedRetriever({
+          corpusDir: CORPUS_DIR,
+          index: hybrid,
+          chunks: embedded,
+          rerankerUrl: "http://127.0.0.1:8092/v1/rerank",
+          llmUrl: "http://127.0.0.1:8093/v1/chat/completions",
+        })
+      : hybrid;
   const orchestrator = new ReviewOrchestrator({
     inference: llm,
-    retrieval: new HybridIndex(embedded, { embeddingEngine: embeddings }),
+    retrieval,
     secrets,
     injection: new InjectionGuard(),
     audit: new AuditChain(),
@@ -232,6 +244,7 @@ function parseArgs(argv) {
     holdoutOnly: false,
     mock: null,
     resolveRuleIds: false,
+    retriever: "hybrid",
     topK: 5,
     maxDiffChars: 6000,
     timeoutMs: 180000,
@@ -268,6 +281,9 @@ function parseArgs(argv) {
         break;
       case "--resolve-rule-ids":
         settings.resolveRuleIds = true;
+        break;
+      case "--retriever":
+        settings.retriever = requireValue(argv, ++index, flag);
         break;
       case "--top-k":
         settings.topK = positiveInteger(requireValue(argv, ++index, flag), flag);
@@ -344,6 +360,7 @@ Options:
   --pr <PR-NNN>               evaluate one PR (repeatable)
   --holdout-only              evaluate only the hold-out PRs
   --resolve-rule-ids          attach the retrieved rule document named by ruleId
+  --retriever <hybrid|fused>  retrieval pipeline (default hybrid)
   --top-k <n>                 retrieved chunks per review (default 5)
   --max-diff-chars <n>        diff budget per review (default 6000)
   --timeout-ms <n>            LLM timeout (default 180000)
