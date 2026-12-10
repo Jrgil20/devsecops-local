@@ -226,3 +226,18 @@ Los números no se escriben en el README ni en el informe hasta que el run sea v
 | Comparación base vs LoRA | <1 s |
 
 Una iteración completa (dataset, entrenamiento, conversión y evaluación) cuesta ~5.5 min de cómputo; el preflight ~2 min; la línea base del 7B (~87 s) es la corrida mas lenta por un PR atípico (p95 43 s); el entrenamiento (~4 min) domina el resto.
+
+## 12. Cierre 2026-12-10 — contrato congelado y 4B base
+
+Retriever congelado: RRF(riesgos en prosa + router por manifiesto), 5 documentos completos `[DOC-n]`, diff numerado `L<n>`, `enable_thinking: false`, `evidenceRefs` obligatorio y máximo 8 findings por PR.
+
+| Config | All recall | All citas | All FP/PR | Hold recall | Hold citas | Hold FP/PR | JSON | s/PR |
+|---|---|---|---|---|---|---|---|---|
+| 9B `num3` (τ=0.85) | 0.76 | 0.43 | 1.00 | 0.67 | 0.33 | 0.67 | 9/10 | 35.5 |
+| 4B base, router 9B (τ=0.80) | 0.67 | 0.33 | 1.00 | 0.67 | 0.50 | 1.00 | 10/10 | 15.6 |
+
+- τ calibrado **solo en los 7 PR de train**: 0.80 (4B) y 0.85 (9B).
+- El **4B base cumple el gate** sin LoRA (hold citas 0.50, FP/PR 1.00, JSON 10/10).
+- Auditoría: el cap de findings (`383b46f`) no recortó la corrida del 4B (máximo 4 por PR); el 9B citado es `num3` (diff numerado + thinking off); su router seguía siendo el 9B en `8093`.
+- Receta `training/recipes/qwen3-4b-review.yaml` lista (max_seq_len 8192, masking de assistant). Dataset v3 en `training/datasets/`: 198 filas, p50 4729 / max 5778 tokens, 29 negativas, posiciones del gold `[32,33,38,33,33]`.
+- Pendiente: LoRA 4B (no cupo en la ventana) y `gradient_checkpointing` no está configurado en el trainer.
