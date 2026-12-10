@@ -12,3 +12,7 @@ evaluation/runs/
 *.tsbuildinfo
 __pycache__/
 *.pyc
+
+# Spark-local training data and toolchain
+.tools/
+training/datasets/
