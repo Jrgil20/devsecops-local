@@ -29,7 +29,7 @@ weight_decay: 0.01
 lr_scheduler: "cosine"
 gradient_checkpointing: true
 max_seq_len: 8192
-max_time_minutes: 45
+max_time_minutes: 110
 eval_dataset: "/home/ucab-spark1/devsecops-local/training/datasets/holdout-v3.jsonl"
 output_dir: "/home/ucab-spark1/models/devsecops-review-4b"
 
