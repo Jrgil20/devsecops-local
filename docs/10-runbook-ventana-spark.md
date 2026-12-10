@@ -235,9 +235,11 @@ Retriever congelado: RRF(riesgos en prosa + router por manifiesto), 5 documentos
 |---|---|---|---|---|---|---|---|---|
 | 9B `num3` (τ=0.85) | 0.76 | 0.43 | 1.00 | 0.67 | 0.33 | 0.67 | 9/10 | 35.5 |
 | 4B base, router 9B (τ=0.80) | 0.67 | 0.33 | 1.00 | 0.67 | 0.50 | 1.00 | 10/10 | 15.6 |
+| 4B standalone, router 4B (τ=0.85) | 0.48 | 0.14 | 0.50 | 0.50 | 0.17 | 0.00 | 10/10 | 9.6 |
 
 - τ calibrado **solo en los 7 PR de train**: 0.80 (4B) y 0.85 (9B).
 - El **4B base cumple el gate** sin LoRA (hold citas 0.50, FP/PR 1.00, JSON 10/10).
+- El **4B standalone** (mismo 4B para routing y revisión) es más rápido (9.6 s/PR) pero cae a citas 0.17: el router necesita el 9B. Configuración de despliegue: 9B router + 4B reviewer.
 - Auditoría: el cap de findings (`383b46f`) no recortó la corrida del 4B (máximo 4 por PR); el 9B citado es `num3` (diff numerado + thinking off); su router seguía siendo el 9B en `8093`.
 - Receta `training/recipes/qwen3-4b-review.yaml` lista (max_seq_len 8192, masking de assistant). Dataset v3 en `training/datasets/`: 198 filas, p50 4729 / max 5778 tokens, 29 negativas, posiciones del gold `[32,33,38,33,33]`.
 - Pendiente: LoRA 4B (no cupo en la ventana) y `gradient_checkpointing` no está configurado en el trainer.
