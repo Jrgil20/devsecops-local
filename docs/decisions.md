@@ -43,6 +43,7 @@ Registro de las decisiones tomadas durante la definición. Las que siguen abiert
 | D-37 | La heurística de entropía ignora candidatos con `/` y sin marcadores base64 (`+`/`=`) para no redactar rutas del diff; los patrones nombrados cubren las formas etiquetadas, y `aws_secret_key` se amplió a `=`/`:` y JSON entrecomillado. | Confirmada | Defecto encontrado al generar el dataset: `packages/core/.../ReviewPolicy.ts` se redactaba como `high_entropy`; 3 tests del escáner y 5 del redactor; nota con el riesgo residual en `security/README.md`. |
 | D-38 | El arnés puntúa por archivo + línea ±2 con asignación uno a uno, exige cita para el recall principal y reporta FP/PR y p50/p95 en el mismo run. | Confirmada | S3; `RunScore`, 26 tests y autochequeo `--mock perfect`. |
 | D-39 | Umbral de mejora: ≥ 9/10 PR con JSON válido, citedRecall de hold-out ≥ 0,50, FP/PR ≤ 1,0 y delta ≥ +0,20 sobre la base. | Confirmada | Confirmado por el usuario el 2026-12-08; runbook §8; decide si se habilita el 9B. |
+| D-40 | El LoRA Qwen3-4B entrenado sobre `train-v3` (3 épocas, `eval_loss` 0.4800, GGUF Q4_K_M) **no se adopta**: mismo arnés/contrato da All citas 0.10 vs 0.33 de la base, hold citas 0.17 vs 0.50, All rec 0.24 vs 0.67, aunque FP/PR 0.10 vs 1.00 y 7.5 s/PR vs 15.6 s/PR; JSON 10/10 en ambos. El reviewer de despliegue se mantiene 4B base + router 9B (`τ=0.80`). | Confirmada | Run `evaluation/runs/2026-12-15T14-10-03-066Z` (label `4b-lora`), `fp_analysis_train.mjs` y `holdout_audit.mjs`; runbook §13. |
 
 ## Preguntas abiertas
 

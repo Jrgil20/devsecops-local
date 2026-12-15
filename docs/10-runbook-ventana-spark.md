@@ -243,3 +243,28 @@ Retriever congelado: RRF(riesgos en prosa + router por manifiesto), 5 documentos
 - Auditoría: el cap de findings (`383b46f`) no recortó la corrida del 4B (máximo 4 por PR); el 9B citado es `num3` (diff numerado + thinking off); su router seguía siendo el 9B en `8093`.
 - Receta `training/recipes/qwen3-4b-review.yaml` lista (max_seq_len 8192, masking de assistant). Dataset v3 en `training/datasets/`: 198 filas, p50 4729 / max 5778 tokens, 29 negativas, posiciones del gold `[32,33,38,33,33]`.
 - Pendiente: LoRA 4B (no cupo en la ventana) y `gradient_checkpointing` no está configurado en el trainer.
+- Resuelto el 2026-12-15: `gradient_checkpointing` y el LoRA 4B quedaron entrenados y evaluados en §13; el resultado no mejora la base y no se adopta.
+
+## 13. Cierre 2026-12-15 — LoRA 4B (no cumple)
+
+Entrenamiento LoRA Qwen3-4B (198 filas de `train-v3.jsonl`, 3 épocas, 75 pasos de optimizador, LoRA r=16/α=32, lr 1e-4 cosine, masking de assistant, gradient checkpointing `use_reentrant=False`, `max_time_minutes=110`):
+
+| Elemento | Resultado |
+|---|---|
+| `eval_loss` sobre `holdout-v3` | época 1: 0.7152 · época 2: 0.5217 · **época 3: 0.4800** (mejor) |
+| VRAM pico | 22.2 GB |
+| Tiempo de entrenamiento | ~75 min (75 pasos × ~58 s) + eval por época; merge incluido |
+| Export | `merged_model` → f16 → **`devsecops-review-4b-q4_k_m.gguf`** (2.4 GB, 4.95 BPW) |
+| Run de evaluación | `evaluation/runs/2026-12-15T14-10-03-066Z` (label `4b-lora`, mismo arnés y contrato) |
+| τ calibrado en train (7 PR) | 0.0 (sin efecto: los hallazgos salen con confianza 0.9) |
+
+Mismo arnés y contrato que §12:
+
+| Config | All rec | All citas | All FP/PR | Hold rec | Hold citas | Hold FP/PR | JSON | s/PR |
+|---|---|---|---|---|---|---|---|---|
+| 4B base + router 9B (τ=0.80) | 0.67 | 0.33 | 1.00 | 0.67 | 0.50 | 1.00 | 10/10 | 15.6 |
+| **4B LoRA + router 9B (τ=0.00)** | **0.24** | **0.10** | **0.10** | **0.17** | **0.17** | **0.33** | **10/10** | **7.5** |
+
+- El LoRA **no cumple** el criterio de esta sesión: All citas 0.10 (< 0.33) y hold citas 0.17 (< 0.50), aunque baja FP/PR (0.10) y latencia (p50 7.97 s, p95 9.15 s, total 74.9 s).
+- Diagnóstico: el LoRA aprendió el esquema JSON y se volvió conservador (6 hallazgos en 10 PR, 0–1 por PR frente a la distribución del dataset con 112/198 filas de un solo hallazgo); acierta 5/21 defectos y cita 2/21. En hold-out solo acierta y cita PR-007-D1 (OWASP-LLM-03); PR-005-D1 y PR-009-D1/D2 se pierden. PR-005-D2 sigue sin documento gold en contexto (OWASP-LLM-03 no entra en k=5 para PR-005).
+- Decisión: **no se adopta el LoRA**; el reviewer de despliegue sigue siendo **4B base + router 9B** (`τ=0.80`). Se documenta en `docs/decisions.md` (D-40). No se hace barrido de lr ni se toca el scorer; un reintento de LoRA requeriría revisar el balance del dataset (sesgo a un solo hallazgo), no más épocas a ciegas.
