@@ -31,6 +31,8 @@
 | Demo de los 6 pilares | Guion de 15–20 min con 2–3 escenarios y video de respaldo | Spark | Pendiente |
 | Entrega | `docker compose`, informe técnico, latencia p50/p95 y reporte base vs LoRA | Local + Spark | Arnés listo; números pendientes del jueves |
 
+> **Actualización 2026-12-15 (cierre del núcleo):** todos los pendientes de la tabla quedan completados y verificados en laptop y en `dgx-spark` — UI F-07 (`packages/web` en `127.0.0.1:8091`), suite adversarial de 45 casos (`45/45 PASS`), evaluación Base vs LoRA (D-40, se despliega 4B base + router 9B), E2E en vivo de los 6 pilares con latencia y TTFT medidos (`p50 17.83 s`, `p95 20.13 s`, `TTFT p50 89 ms / p95 1005 ms`, arranque `5.09 s`), empaquetado Docker y scripts de operación (`launch-demo.sh`, `start.sh`, `stop.sh`, acceso directo de escritorio), e informe técnico final con guion de demo en [12-informe-final-y-guion-demo.md](./12-informe-final-y-guion-demo.md).
+
 ### Definición de mejora (no una prueba)
 
 Una **prueba** se ejecuta una vez y sale bien. Una **mejora** tiene línea base medida, cambio reproducible y antes/después con el mismo test.

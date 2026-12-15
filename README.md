@@ -16,6 +16,7 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [Hoja de ruta: núcleo, PoC y Spark](./docs/09-roadmap-nucleo-poc-spark.md)
 - [Runbook de la ventana del jueves](./docs/10-runbook-ventana-spark.md)
 - [Análisis del LoRA 4B frente a las expectativas del final](./docs/11-analisis-lora-final.md)
+- [Informe final y guion de demo](./docs/12-informe-final-y-guion-demo.md)
 - [Set dorado y política de scoring](./fixtures/prs/README.md)
 - [Arnés de evaluación](./evaluation/README.md)
 - [Decisiones del proyecto](./docs/decisions.md)
@@ -31,9 +32,25 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [x] Repositorio propio y esqueleto del monorepo
 - [x] Seis vertientes con adaptadores, tests y mediciones en el Spark
 - [x] Set dorado v2 con hold-out, arnés de evaluación y generador del dataset LoRA
-- [ ] Evaluación base vs LoRA en el Spark (ventana del jueves)
-- [ ] UI y demo end-to-end sobre el DGX Spark
+- [x] Evaluación base vs LoRA en el Spark (resultado negativo documentado; se mantiene 4B base + router 9B, ver [análisis LoRA](./docs/11-analisis-lora-final.md) y D-40)
+- [x] UI y demo end-to-end sobre el DGX Spark (317 tests TS + 57 Python, suite adversarial 45/45, E2E 6 pilares verificado; ver [informe final y guion de demo](./docs/12-informe-final-y-guion-demo.md))
 - [ ] PoC HardwareGuard AI (alcance reducido, después del núcleo) — ver hoja de ruta
+
+## Inicio rápido
+
+```bash
+# Lanzamiento en un clic (detecta Spark local, abre túnel SSH a dgx-spark o cae a --mock)
+./scripts/launch-demo.sh
+
+# Modo offline en laptop sin GPU (UI en http://127.0.0.1:8091)
+./scripts/start.sh --mock
+
+# En el DGX Spark (levanta los 6 servicios en 127.0.0.1 en ~5 s)
+./scripts/start.sh --spark
+
+# Instalar acceso directo de escritorio (DevSecOps-Local.desktop)
+./scripts/install-desktop-shortcut.sh
+```
 
 ## Relacionado
 

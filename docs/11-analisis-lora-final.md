@@ -19,17 +19,17 @@ Umbrales de `00-vision.md`, RNF-002/003/004, D-20 y D-39. Salvo latencia y JSON,
 | Precisión (all) | ≥ 0.70 | 0.58 | 0.83 | Base no cumple; LoRA sí en precisión pero pierde recall |
 | PR con JSON válido | ≥ 9/10 (≥ 90 %) | 10/10 | 10/10 | **Cumple** |
 | Latencia p50 / p95 (diff ≤ 300 líneas) | p50 ≤ 60 s, p95 ≤ 90 s | 15.3 s / 19.9 s | 7.97 s / 9.15 s | **Cumple** |
-| Primer token | ≤ 5 s | no instrumentado | no instrumentado | Pendiente de medir para el demo |
+| Primer token | ≤ 5 s | p50 89 ms / p95 1005 ms (1.01 s) en 3 corridas E2E en vivo en Spark | no instrumentado | **Cumple** |
 | `citedRecall` hold-out | ≥ 0.50 | 0.50 | 0.17 | Base cumple justo; LoRA no cumple |
 | `fpPerPr` (all) | ≤ 1.0 | 1.00 | 0.10 | **Cumple** |
 | Mejora sobre la base (`citedRecall`) | +0.20 o más | referencia | −0.33 (hold-out) | **No cumple** |
 | Hit Rate@k (hold-out) | ≥ 0.80 | 5/6 = 0.83 en los 3 PR hold-out auditados | ídem (mismo retriever) | Parcial; falta medición consolidada de los 10 PR |
-| Seis pilares integrados + UI + suite adversarial | Demo en vivo y evidencia por pilar | — | — | Pendiente (fuera del alcance de esta corrida) |
+| Seis pilares integrados + UI + suite adversarial | Demo en vivo y evidencia por pilar | UI F-07 en `127.0.0.1:8091`, suite adversarial 45/45, E2E 6 pilares en Spark | — | **Cumple** (ver [12-informe-final-y-guion-demo.md](./12-informe-final-y-guion-demo.md)) |
 
 Lectura para la presentación:
 
 - La línea base **4B base + router 9B** es defendible en formato, latencia, FP/PR y citas hold-out (0.50), pero **no alcanza** el recall 80 % ni la precisión 70 % de la visión. El LoRA **empeora** esas dos métricas de detección, aunque mejore precisión y ruido al ser más conservador.
-- El cambio de modelo a 9B tampoco resuelve el umbral: `9B num3` da All recall 0.81 y citas 0.43, pero hold-out citas 0.33 (< 0.50), JSON 9/10 y p95 217 s (> 90 s por un PR con `parse` lento). No es una mejora válida para la final bajo el contrato actual.
+- El cambio de modelo a 9B tampoco resuelve el umbral: `9B num3` (τ=0.85) da All recall 0.76 y citas 0.43, con All FP/PR 1.00 y hold-out citas 0.33 (< 0.50), JSON 9/10 y p95 217 s (> 90 s por un PR con `parse` lento). No es una mejora válida para la final bajo el contrato actual.
 - La comparación Base vs. LoRA exigida por D-21 está hecha con el mismo arnés y contrato; el resultado negativo es evidencia legítima, no un fallo de presentación, siempre que se explique la decisión.
 
 ## 3. Por qué quedó así
@@ -51,7 +51,7 @@ Ordenado por costo y riesgo para la entrega final. No se propone barrido de lr n
 | 3 (mayor impacto para el pilar LoRA) | Rebalancear el dataset v4: reducir el peso de filas con 1 hallazgo y aumentar casos multi-hallazgo (2–3 defectos por PR) alineados con el set dorado; mantener 29 negativas o ajustar su proporción; seguir excluyendo PR-005/007/009 para no filtrar hold-out | 1 ventana (~90 min de entrenamiento + eval) | Subir los hallazgos por PR de 0–1 a 2–3 y alcanzar hold-out citas ≥ 0.50 sin disparar FP/PR > 1.0. Si no, no adoptar |
 | 4 (si se necesita más recall del reviewer) | Explorar un objetivo/currículo que penalice terminar temprano (por ejemplo, ejemplos con múltiples hallazgos y verificación de enumeración completa), un solo cambio por experimento | 1 ventana | Medir con el mismo arnés; no hacer sweeps de lr. Documentar como nueva decisión si se adopta |
 | 5 (mejora de techo, separada del LoRA) | Nuevo contrato de recuperación para cubrir el hueco de PR-005-D2 (`OWASP-LLM-03` fuera de k=5): ajustar k, query o reranker y medir Hit Rate@k en los 10 PR | Corto en local + Spark | Hit Rate@k ≥ 0.80 en el set completo y sin perder latencia p95 ≤ 90 s. Requiere versión congelada nueva y reevaluar base y LoRA |
-| 6 (no recomendado ahora) | Promover el 9B como reviewer | — | No cumple hold-out citas 0.33 (< 0.50) ni latencia p95 ≤ 90 s; FP/PR 0.67. Solo como comparación si se relaja la latencia |
+| 6 (no recomendado ahora) | Promover el 9B como reviewer | — | No cumple hold-out citas 0.33 (< 0.50) ni latencia p95 ≤ 90 s; FP/PR 1.00 (all) / 0.67 (hold-out). Solo como comparación si se relaja la latencia |
 
 Para la demo final, el mensaje honesto es: **se midió, se comparó y se decidió con números**. El sistema usa la base 4B con router 9B porque maximiza citas verificables y mantiene el formato y la latencia; el LoRA tiene pipeline completo y reproducible, pero el balance del dataset hizo que prefiriera el silencio (alta precisión, bajo recall). La mejora del pilar LoRA pasa por rebalancear datos y volver a medir, no por presentar el adaptador actual como si cumpliera el umbral.
 
@@ -63,4 +63,30 @@ Para la demo final, el mensaje honesto es: **se midió, se comparó y se decidi�
 - Línea base 4B base + router 9B: `evaluation/runs/2026-12-10T16-56-26-262Z`.
 - Referencia 9B `num3`: `evaluation/runs/2026-12-10T16-49-24-227Z`.
 - Scripts de análisis usados sin cambios: `evaluation/scripts/fp_analysis_train.mjs`, `evaluation/scripts/holdout_audit.mjs`.
-- Registro: runbook §13, `decisions.md` D-40, commits `1d6d9bb` y el que agrega este documento en `feat/spark-readiness`.
+- Registro: runbook §13, `decisions.md` D-40, commits `1d6d9bb` y `d90e57e` en `feat/spark-readiness`.
+
+### Reproducción del contrato congelado en el Spark
+
+Con el reviewer en `8087` (`4B base`, `4B LoRA` o un checkpoint `epoch_1`/`epoch_2` exportado desde `~/models/devsecops-review-4b/`), `bge-m3` en `8089`, reranker en `8092` y router 9B en `8093`:
+
+```bash
+cd ~/devsecops-local
+source scripts/env.sh
+
+# 1. Corrida bajo el contrato congelado (nota: omitir --retriever usa hybrid por defecto)
+node evaluation/run_golden_set.mjs \
+  --endpoint http://127.0.0.1:8087 --model review \
+  --embeddings http://127.0.0.1:8089 \
+  --retriever fused \
+  --router-endpoint http://127.0.0.1:8093/v1/chat/completions \
+  --label <4b-base|4b-lora|4b-lora-e1|4b-lora-e2>
+
+# 2. Post-proceso congelado (dedup + calibración de τ solo en train) y auditoría hold-out
+node evaluation/scripts/fp_analysis_train.mjs evaluation/runs/<timestamp>/run.json
+node evaluation/scripts/holdout_audit.mjs evaluation/runs/<timestamp>/run.json
+
+# 3. Comparación cruda directa contra la línea base 4B + router 9B
+node evaluation/compare_runs.mjs \
+  --base evaluation/runs/2026-12-10T16-56-26-262Z/run.json \
+  --candidate evaluation/runs/<timestamp>/run.json
+```

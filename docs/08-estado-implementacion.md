@@ -154,13 +154,13 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 
 | Pendiente | Estado |
 |---|---|
-| UI web (F-07) | No iniciada |
-| Set dorado | Listo: 10 PR, 21 defectos, 3 hold-out y citas obligatorias en el scoring |
-| Dataset LoRA | Generador listo (247 filas); la ráfaga queda para la ventana del jueves |
-| Arnés de evaluación | Listo: comando único para 7B base, 1.5B base y 1.5B + LoRA |
-| Evaluación del 7B y del LoRA | Pendiente de la ventana del jueves; el E2E con PR-001 ya mostró falsos positivos y 0 citas |
-| Verificación de RNF y suite adversarial completa | Pendiente de integración |
-| Demo de los 6 pilares | Pendiente |
+| UI web (F-07) | Completado (2026-12-15) — `packages/web` en `127.0.0.1:8091` (14 tests) |
+| Set dorado | Completado (2026-12-08) — 10 PR, 21 defectos, 3 hold-out y citas obligatorias |
+| Dataset LoRA | Completado (2026-12-15) — dataset v3, entrenamiento 3 épocas y exportación GGUF Q4_K_M |
+| Arnés de evaluación | Completado (2026-12-08) — comando único para base, router 9B y LoRA |
+| Evaluación base vs LoRA | Completado (2026-12-15) — resultado negativo documentado en D-40 y `docs/11-analisis-lora-final.md` |
+| Verificación de RNF y suite adversarial completa | Completado (2026-12-15) — `pnpm security:adversarial` 45/45 PASS + matriz RNF-001..013 |
+| Demo de los 6 pilares | Completado (2026-12-15) — E2E verificado en Spark + guion en `docs/12-informe-final-y-guion-demo.md` |
 
 ## Riesgos
 
@@ -186,3 +186,14 @@ node scripts/rag-smoke.mjs "¿Cómo se defiende el sistema de prompt injection e
 | Memoria | Registrado en Engram, proyecto `ia_aplicada` |
 
 El orquestador E2E y la UI web siguen fuera de alcance de esta sesión; el siguiente paso es conectarlos sobre estas bases ya verificadas.
+
+## Cierre final (2026-12-15)
+
+| Elemento | Resultado verificado |
+|---|---|
+| UI web (F-07) | `packages/web` (Node 22 `node:http`, 0 dependencias npm externas, 0 `innerHTML`, bind exclusivo `127.0.0.1:8091`, 14 tests) |
+| Suite adversarial integrada | `pnpm security:adversarial` (`security/run_adversarial_suite.mjs`): **45/45 PASS** — 15/15 inyecciones neutralizadas, 0/10 secretos filtrados, 0/20 ejecuciones no permitidas, 45 entradas `FileAuditLog` con cadena SHA-256 válida, `tamper=true` y 0 secretos en log |
+| Scripts de operación y empaquetado | `scripts/start.sh` (`--spark` / `--mock`), `scripts/stop.sh`, `scripts/launch-demo.sh`, `scripts/install-desktop-shortcut.sh` (acceso directo en laptop y Spark), `scripts/spark-e2e-verify.mjs`, `Dockerfile` + `docker-compose.yml` (`read_only`, non-root) |
+| Suites automatizadas | **317/317 tests TypeScript** (32 archivos, 712 ms en Spark; 6/6 paquetes en `pnpm -r build` y `pnpm typecheck`, 0 `any`) + **57/57 tests Python** (`training` 37, `fixtures` 15, `corpus` 5); `validate_expected.py` (10 PRs, 21 defectos) y `validate_corpus.py` (18 documentos, 155 chunks) |
+| E2E en vivo en DGX Spark | 6 servicios levantados en **5.09 s** (6/6 en `127.0.0.1`, 0 conexiones salientes `NONE`); PR Preset 1 (3 corridas): p50 **17.83 s**, p95 **20.13 s**, TTFT p50 **89 ms** / p95 **1005 ms**, 5/5 citas resueltas, secreto redactado; Preset 2 VLM Gemma 3 4B: **839 ms** (`vlmError: null`, 3 violaciones `ADR-001`); Preset 3 MCP + auditoría: `chainValid: true` (12 entradas); `scripts/stop.sh` liberó 6/6 puertos sin tocar `8080`/`8084` |
+| Informe final y guion de demo | [12-informe-final-y-guion-demo.md](./12-informe-final-y-guion-demo.md) |

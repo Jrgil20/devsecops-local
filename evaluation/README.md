@@ -1,6 +1,6 @@
 # Evaluación del núcleo
 
-Arnés del set dorado: corre los diez PR de `fixtures/prs/` contra cualquier endpoint compatible con `llama-server`, puntúa el resultado y lo deja como reporte reproducible. El mismo comando sirve para el 7B base y para el 1.5B + LoRA; solo cambian `--endpoint`, `--model` y `--label`.
+Arnés del set dorado: corre los diez PR de `fixtures/prs/` contra cualquier endpoint compatible con `llama-server`, puntúa el resultado y lo deja como reporte reproducible. El mismo comando sirve para la base y para cualquier candidato LoRA; solo cambian el modelo servido en `--endpoint` y `--label`.
 
 ## Archivos
 
@@ -16,15 +16,20 @@ Arnés del set dorado: corre los diez PR de `fixtures/prs/` contra cualquier end
 ```bash
 pnpm -r build
 
-# 7B base
+# Contrato congelado (4B base o 4B LoRA + router 9B en 8093 + reranker en 8092 + bge-m3 en 8089)
+# Importante: --retriever fused es obligatorio para reproducir los números de §12–§13; el default es hybrid.
 node evaluation/run_golden_set.mjs \
-  --endpoint http://127.0.0.1:8087 --model review --label qwen-7b-base
+  --endpoint http://127.0.0.1:8087 --model review \
+  --embeddings http://127.0.0.1:8089 \
+  --retriever fused \
+  --router-endpoint http://127.0.0.1:8093/v1/chat/completions \
+  --label 4b-base
 
-# 1.5B + LoRA, mismo comando
-node evaluation/run_golden_set.mjs \
-  --endpoint http://127.0.0.1:8087 --model review --label qwen-1.5b-lora
+# Post-proceso congelado (dedup + τ calibrado solo en train) y auditoría de hold-out
+node evaluation/scripts/fp_analysis_train.mjs evaluation/runs/<timestamp>/run.json
+node evaluation/scripts/holdout_audit.mjs evaluation/runs/<timestamp>/run.json
 
-# Tabla comparativa
+# Tabla comparativa cruda (sin post-proceso τ)
 node evaluation/compare_runs.mjs \
   --base evaluation/runs/<base>/run.json \
   --candidate evaluation/runs/<lora>/run.json
@@ -33,7 +38,7 @@ node evaluation/compare_runs.mjs \
 node evaluation/run_golden_set.mjs --mock perfect --label self-check
 ```
 
-Opciones útiles: `--holdout-only`, `--pr PR-003`, `--top-k`, `--max-diff-chars`, `--out`, `--timeout-ms`. `--help` lista el resto.
+Opciones útiles: `--retriever fused|hybrid`, `--router-endpoint`, `--holdout-only`, `--pr PR-003`, `--top-k`, `--max-diff-chars`, `--out`, `--timeout-ms`. `--help` lista el resto.
 
 ## Política de scoring
 
@@ -47,8 +52,9 @@ Documentada también en `fixtures/prs/README.md`:
 
 ## Requisitos de la ventana
 
-- `llama-server` con el modelo en 8087 (`-np 1 -c 16384`, ver el runbook).
-- bge-m3 en 8089 para indexar los 17 documentos del corpus.
+- `llama-server` con el reviewer en `8087` (`4B base` o candidato LoRA; contrato congelado con `enable_thinking=false` y `maxTokens` 8192).
+- `bge-m3` en `8089` para indexar los 17 documentos del corpus.
+- Para `--retriever fused` (contrato congelado): reranker en `8092` (`/v1/rerank`) y router 9B en `8093` (`/v1/chat/completions`).
 - `security/secret-patterns.json` presente: el arnés redacta secretos antes del prompt, igual que el orquestador.
 - El arnés no abre SSH, no mata procesos y no toca los puertos del laboratorio (8080/8084).
 
