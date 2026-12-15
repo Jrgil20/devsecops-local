@@ -16,3 +16,7 @@ __pycache__/
 # Spark-local training data and toolchain
 .tools/
 training/datasets/
+
+# Local runtime state and generated MCP issue reports
+.runtime/
+issues/

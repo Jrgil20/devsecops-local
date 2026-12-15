@@ -44,6 +44,21 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/web:
+    dependencies:
+      '@devsecops/core':
+        specifier: workspace:*
+        version: link:../core
+      '@devsecops/infrastructure':
+        specifier: workspace:*
+        version: link:../infrastructure
+      '@devsecops/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@devsecops/rag':
+        specifier: workspace:*
+        version: link:../rag
+
 packages:
 
   '@esbuild/aix-ppc64@0.21.5':

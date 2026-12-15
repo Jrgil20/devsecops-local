@@ -12,7 +12,10 @@
     "test:watch": "vitest",
     "typecheck": "pnpm -r typecheck",
     "golden": "node evaluation/run_golden_set.mjs",
-    "golden:compare": "node evaluation/compare_runs.mjs"
+    "golden:compare": "node evaluation/compare_runs.mjs",
+    "security:adversarial": "node security/run_adversarial_suite.mjs",
+    "web:mock": "node packages/web/dist/cli.js --mock",
+    "web:live": "node packages/web/dist/cli.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

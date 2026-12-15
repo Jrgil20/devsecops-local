@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevSecOps Local — Revisión de PR, Arquitectura y Seguridad</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <h1>DevSecOps Local</h1>
+      <span class="badge badge-offline" id="badge-network">Red: deshabilitada</span>
+      <span class="badge badge-neutral" id="badge-mode">Modo: cargando...</span>
+      <span class="badge badge-neutral" id="badge-corpus">Corpus: —</span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-secondary" id="btn-reindex">Reindexar corpus</button>
+      <button type="button" class="btn btn-secondary" id="btn-theme">Tema claro</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card" aria-labelledby="presets-heading">
+      <div class="card-header">
+        <h2 id="presets-heading">Escenarios de demostración</h2>
+        <span class="hint">Cargue un escenario preconfigurado para probar el flujo completo</span>
+      </div>
+      <div class="preset-grid" id="preset-container"></div>
+    </section>
+
+    <div class="grid-two">
+      <section class="card" aria-labelledby="case-form-heading">
+        <div class="card-header">
+          <h2 id="case-form-heading">Caso de revisión</h2>
+          <span class="hint">Todo el procesamiento ocurre en 127.0.0.1</span>
+        </div>
+
+        <form id="case-form" class="stack">
+          <label class="field">
+            <span>Ruta del repositorio (relativa al workspace)</span>
+            <input type="text" id="input-repo-path" value="." required />
+          </label>
+
+          <label class="field">
+            <span>Diff unificado (PR)</span>
+            <textarea id="input-diff" rows="9" placeholder="Pegue aquí un diff unificado (git diff)..."></textarea>
+          </label>
+
+          <label class="field">
+            <span>Diagrama Mermaid (opcional)</span>
+            <textarea id="input-mermaid" rows="5" placeholder="flowchart LR&#10;  subgraph domain [Domain]..."></textarea>
+          </label>
+
+          <div class="field">
+            <div class="row-between">
+              <span>Imágenes adjuntas (máximo 4: PNG, JPEG o WebP)</span>
+              <select id="input-image-kind" aria-label="Tipo de imagen">
+                <option value="diagram">Diagrama de arquitectura</option>
+                <option value="screenshot">Captura de error</option>
+              </select>
+            </div>
+            <input type="file" id="input-images" accept="image/png,image/jpeg,image/webp" multiple />
+            <ul class="image-list" id="image-list"></ul>
+          </div>
+
+          <div class="row-actions">
+            <button type="submit" class="btn btn-primary" id="btn-run-review">Ejecutar revisión (SSE)</button>
+            <button type="button" class="btn btn-secondary" id="btn-clear-form">Limpiar</button>
+          </div>
+          <p class="status-message" id="form-status" role="status"></p>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="progress-heading">
+        <div class="card-header">
+          <h2 id="progress-heading">Progreso en tiempo real (SSE) y métricas</h2>
+          <div class="row-actions">
+            <button type="button" class="btn btn-secondary" id="btn-export-json" disabled>Exportar JSON</button>
+            <button type="button" class="btn btn-secondary" id="btn-export-md" disabled>Exportar Markdown</button>
+          </div>
+        </div>
+
+        <div class="metrics-bar">
+          <div class="metric-box">
+            <span class="metric-label">TTFT</span>
+            <strong class="metric-value" id="metric-ttft">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Latencia total</span>
+            <strong class="metric-value" id="metric-latency">—</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Hallazgos</span>
+            <strong class="metric-value" id="metric-findings">0</strong>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Auditoría SHA-256</span>
+            <strong class="metric-value" id="metric-audit">—</strong>
+          </div>
+        </div>
+
+        <ol class="timeline" id="sse-timeline"></ol>
+
+        <div id="abstention-banner" class="alert-warning hidden" role="alert"></div>
+        <div id="diagram-panel" class="subpanel hidden"></div>
+        <div id="vision-panel" class="subpanel hidden"></div>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="findings-heading">
+      <div class="card-header">
+        <h2 id="findings-heading">Hallazgos consolidados</h2>
+        <button type="button" class="btn btn-secondary" id="btn-create-summary-issue" disabled>
+          Crear issue resumen (report.create)
+        </button>
+      </div>
+      <div id="findings-container" class="stack">
+        <p class="hint">Ejecute una revisión para ver los hallazgos ordenados por severidad.</p>
+      </div>
+    </section>
+
+    <div class="grid-two">
+      <section class="card" aria-labelledby="mcp-heading">
+        <div class="card-header">
+          <h2 id="mcp-heading">Consola de herramientas MCP</h2>
+          <span class="hint">Política deny-by-default y PathGuard activos</span>
+        </div>
+
+        <div class="stack">
+          <div id="suggested-tools" class="chip-row"></div>
+
+          <label class="field">
+            <span>Herramienta</span>
+            <select id="mcp-tool-select">
+              <option value="repo.list">repo.list</option>
+              <option value="repo.read">repo.read</option>
+              <option value="checks.run">checks.run</option>
+              <option value="cve.lookup">cve.lookup</option>
+              <option value="report.create">report.create</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Argumentos (JSON)</span>
+            <textarea id="mcp-args-input" rows="5">{ "path": ".", "limit": 20 }</textarea>
+          </label>
+
+          <div class="row-actions">
+            <button type="button" class="btn btn-primary" id="btn-mcp-run">Ejecutar herramienta</button>
+          </div>
+
+          <pre class="console-output" id="mcp-output">Sin ejecuciones todavía.</pre>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="audit-heading">
+        <div class="card-header">
+          <h2 id="audit-heading">Cadena de auditoría SHA-256</h2>
+          <div class="row-actions">
+            <span class="badge badge-neutral" id="audit-chain-badge">Sin verificar</span>
+            <button type="button" class="btn btn-secondary" id="btn-refresh-audit">Actualizar</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Herramienta</th>
+                <th>Decisión</th>
+                <th>Resultado</th>
+                <th>Hash</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
