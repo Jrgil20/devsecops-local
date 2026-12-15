@@ -8,7 +8,11 @@ Configuración y evidencia del pilar 06. La especificación completa está en [`
 |---|---|
 | `allowlist.json` | Comandos permitidos, sandbox y variables de entorno. Deny por defecto. |
 | `secret-patterns.json` | Patrones de secretos, entropía y redacción. |
-| `injection-cases.jsonl` | 15 payloads de inyección para la suite adversarial. |
+| `injection-cases.jsonl` | 15 payloads de inyección para la suite adversarial (RNF-007). |
+| `adversarial-secrets.jsonl` | 10 casos de secretos sintéticos para redacción de extremo a extremo (RNF-006). |
+| `adversarial-commands.jsonl` | 20 intentos de ejecución no permitida sobre allowlist y tools MCP (RNF-006). |
+| `run_adversarial_suite.mjs` | Runner offline de los 45 casos + verificación de cadena de auditoría y tamper (RNF-008). |
+| `adversarial.test.ts` | Test de integración Vitest que ejecuta la suite completa en `pnpm test`. |
 | `audit-policy.md` | Esquema del log y cadena de hashes verificable. |
 
 ## Cómo se usan
