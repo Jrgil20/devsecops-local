@@ -15,6 +15,7 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [Estado de implementación](./docs/08-estado-implementacion.md)
 - [Hoja de ruta: núcleo, PoC y Spark](./docs/09-roadmap-nucleo-poc-spark.md)
 - [Runbook de la ventana del jueves](./docs/10-runbook-ventana-spark.md)
+- [Análisis del LoRA 4B frente a las expectativas del final](./docs/11-analisis-lora-final.md)
 - [Set dorado y política de scoring](./fixtures/prs/README.md)
 - [Arnés de evaluación](./evaluation/README.md)
 - [Decisiones del proyecto](./docs/decisions.md)
