@@ -31,6 +31,16 @@ def bge():
     )
 
 
+def reviewer_qa_security_gguf():
+    return hf_hub_download(
+        repo_id="iknowkungfubar/hermes-qa-security-reviewer-Qwen3.5-4B-GGUF",
+        filename="hermes-qa-security-reviewer-qwen3.5-4b-Q5_K_M.gguf",
+        local_dir=os.path.join(
+            os.path.expanduser("~"), "models", "hermes-qa-security-reviewer-qwen3.5-4b"
+        ),
+    )
+
+
 def coder7b_gguf():
     return hf_hub_download(
         repo_id="Qwen/Qwen2.5-Coder-7B-Instruct-GGUF",
@@ -49,6 +59,7 @@ def coder7b_hf():
 
 
 STEPS = [
+    ("reviewer-qa-security-lora", reviewer_qa_security_gguf),
     ("bge-m3-f16", bge),
     ("qwen2.5-coder-7b-gguf-q4_k_m", coder7b_gguf),
 ]

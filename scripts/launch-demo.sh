@@ -11,8 +11,13 @@ fi
 REQUESTED_MODE="auto"
 SPARK_HOST="${SPARK_HOST:-dgx-spark}"
 SPARK_REPO_DIR="${SPARK_REPO_DIR:-~/devsecops-local}"
-LOCAL_LLM_MODEL="${LLM_MODEL:-$HOME/models/qwen3-4b/qwen3-4b-q4_k_m.gguf}"
+LOCAL_LLM_MODEL="${LLM_MODEL:-$HOME/models/hermes-qa-security-reviewer-qwen3.5-4b/hermes-qa-security-reviewer-qwen3.5-4b-Q5_K_M.gguf}"
+LOCAL_LLAMA_SERVER="${LLAMA_SERVER:-$HOME/llama.cpp/build/bin/llama-server}"
 APP_URL="http://127.0.0.1:8091"
+
+local_spark_ready() {
+  [ -f "$LOCAL_LLM_MODEL" ] && [ -x "$LOCAL_LLAMA_SERVER" ]
+}
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -70,7 +75,7 @@ trap cleanup EXIT INT TERM
 if [ "$REQUESTED_MODE" = "mock" ]; then
   ACTIVE_MODE="mock"
 elif [ "$REQUESTED_MODE" = "spark" ]; then
-  if [ -f "$LOCAL_LLM_MODEL" ]; then
+  if local_spark_ready; then
     ACTIVE_MODE="local-spark"
   else
     if ! ssh -o BatchMode=yes -o ConnectTimeout=4 "$SPARK_HOST" true >/dev/null 2>&1; then
@@ -81,7 +86,7 @@ elif [ "$REQUESTED_MODE" = "spark" ]; then
   fi
 else
   # Detección automática: DGX Spark local -> túnel SSH a DGX Spark -> fallback mock offline.
-  if [ -f "$LOCAL_LLM_MODEL" ]; then
+  if local_spark_ready; then
     ACTIVE_MODE="local-spark"
   elif ssh -o BatchMode=yes -o ConnectTimeout=4 "$SPARK_HOST" true >/dev/null 2>&1; then
     ACTIVE_MODE="remote-spark"
