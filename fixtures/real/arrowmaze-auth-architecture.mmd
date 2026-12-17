@@ -1,0 +1,80 @@
+flowchart LR
+    %% Real architecture diagram of Arrow Maze backend (Auth module).
+    %% Converted from docs/diagram.puml at commit 4f604b2440bbad664bf83333f6d8ee2fd559adf3
+    %% https://github.com/NRC25783-G4-ArrowMaze/arrowmaze-backend/blob/main/docs/diagram.puml
+    %% Nodes, edges and dependency directions are preserved; Mermaid classes map to layers.
+
+    subgraph main [Main (Composition Root)]
+        indexTs[index.ts]
+        authFactory[AuthFactory]
+    end
+
+    subgraph presentation [Presentation Layer (Express)]
+        authRoutes[AuthRoutes]
+        authController[AuthController]
+        authMiddleware[AuthMiddleware]
+    end
+
+    subgraph infrastructure [Infrastructure Layer (File System & Jobs)]
+        jsonAccountRepository[JsonAccountRepository]
+        jsonSessionRepository[JsonSessionRepository]
+        bcryptCryptoService[BcryptCryptoService]
+        jwtTokenService[JwtTokenService]
+        blacklistCleanupJob[BlacklistCleanupJob]
+    end
+
+    subgraph application [Application Layer (Use Cases)]
+        registerAccount[RegisterAccount]
+        login[Login]
+        logout[Logout]
+        iCryptoService[ICryptoService]
+        iTokenService[ITokenService]
+    end
+
+    subgraph domain [Domain Layer (Core)]
+        account[Account]
+        session[Session]
+        email[Email]
+        password[Password]
+        iAccountRepository[IAccountRepository]
+        iSessionRepository[ISessionRepository]
+    end
+
+    indexTs --> authFactory
+    authFactory -.-> authRoutes
+    authFactory -.-> jsonAccountRepository
+    authFactory -.-> blacklistCleanupJob
+    authFactory -.-> registerAccount
+
+    authRoutes --> authController
+    authRoutes --> authMiddleware
+    authController --> registerAccount
+    authController --> login
+    authController --> logout
+    authMiddleware --> iTokenService
+    authMiddleware --> iSessionRepository
+
+    jsonAccountRepository -.-> iAccountRepository
+    jsonSessionRepository -.-> iSessionRepository
+    bcryptCryptoService -.-> iCryptoService
+    jwtTokenService -.-> iTokenService
+    blacklistCleanupJob --> iSessionRepository
+
+    registerAccount --> iAccountRepository
+    registerAccount --> iCryptoService
+    registerAccount --> account
+    registerAccount --> email
+    registerAccount --> password
+    login --> iAccountRepository
+    login --> iCryptoService
+    login --> iTokenService
+    login --> email
+    logout --> iTokenService
+    logout --> iSessionRepository
+    account --> email
+
+    class indexTs,authFactory main
+    class authRoutes,authController,authMiddleware presentation
+    class jsonAccountRepository,jsonSessionRepository,bcryptCryptoService,jwtTokenService,blacklistCleanupJob infrastructure
+    class registerAccount,login,logout,iCryptoService,iTokenService application
+    class account,session,email,password,iAccountRepository,iSessionRepository domain

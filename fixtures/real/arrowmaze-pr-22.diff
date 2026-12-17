@@ -1,0 +1,110 @@
+diff --git a/.env.local.example b/.env.local.example
+new file mode 100644
+index 0000000..34662a6
+--- /dev/null
++++ b/.env.local.example
+@@ -0,0 +1,22 @@
++# Plantilla de config LOCAL de desarrollo.
++# Copia este archivo como .env.local (está en .gitignore, nunca se sube):
++#   cp .env.local.example .env.local
++# El script `npm run dev` lo carga automáticamente si existe.
++
++# ⚠️ Bypass de autenticación SOLO para desarrollo local.
++# Con true: cualquier login devuelve un JWT ADMIN y los middlewares de auth/rol
++# se omiten, para que forge pueda crear/editar mapas sin una cuenta real.
++# NUNCA activar en entornos compartidos ni producción
++# (como salvaguarda, se ignora automáticamente si NODE_ENV=production).
++LEVELS_SKIP_ROLE_CHECK=true
++
++# El backend exige JWT_SECRET para arrancar (aunque el login esté bypasseado).
++# Cualquier valor sirve para desarrollo local.
++JWT_SECRET=cambia-esto-secreto-solo-dev
++
++# Descomenta si el puerto 3000 (default) está ocupado en tu máquina.
++# Recuerda apuntar el .env.local de forge al mismo puerto.
++# PORT=3010
++
++# Descomenta para agregar orígenes CORS extra (reemplaza la lista por defecto).
++# CORS_ORIGIN=http://localhost:5173,http://localhost:5174,http://localhost,capacitor://localhost
+diff --git a/package.json b/package.json
+index 53b4f59..313e433 100644
+--- a/package.json
++++ b/package.json
+@@ -28,7 +28,7 @@
+     "typescript": "^6.0.3"
+   },
+   "scripts": {
+-    "dev": "tsx watch src/index.ts",
++    "dev": "tsx watch --env-file-if-exists=.env.local src/index.ts",
+     "seed": "tsx scripts/seed-levels.ts",
+     "build": "tsc -p tsconfig.build.json",
+     "start": "node dist/index.js",
+diff --git a/src/application/use-cases/Login.ts b/src/application/use-cases/Login.ts
+index 0706169..46fcf1a 100644
+--- a/src/application/use-cases/Login.ts
++++ b/src/application/use-cases/Login.ts
+@@ -22,6 +22,20 @@ export class Login {
+   ) {}
+ 
+   async execute(request: LoginRequest): Promise<LoginResponse> {
++    // ⚠️ Bypass SOLO para desarrollo local: con LEVELS_SKIP_ROLE_CHECK=true cualquier
++    // credencial devuelve un JWT válido con rol ADMIN, para que forge entre al editor
++    // y publique mapas sin una cuenta real. Por defecto —sin la variable— el login
++    // valida credenciales normalmente. NO desplegar en entornos compartidos/producción;
++    // como salvaguarda extra, el bypass se ignora si NODE_ENV=production.
++    if (process.env.LEVELS_SKIP_ROLE_CHECK === 'true' && process.env.NODE_ENV !== 'production') {
++      const token = await this.tokenService.generate({
++        accountId: 'local-dev',
++        jti: this.generateId(),
++        role: 'ADMIN'
++      }, 604800);
++      return { token };
++    }
++
+     let email: Email;
+     try {
+       email = Email.create(request.email);
+diff --git a/src/presentation/middlewares/AuthMiddleware.ts b/src/presentation/middlewares/AuthMiddleware.ts
+index 1fb54da..1ef5179 100644
+--- a/src/presentation/middlewares/AuthMiddleware.ts
++++ b/src/presentation/middlewares/AuthMiddleware.ts
+@@ -9,6 +9,18 @@ export class AuthMiddleware {
+   ) {}
+ 
+   public async execute(req: Request, res: Response, next: NextFunction): Promise<void> {
++    // ⚠️ Bypass SOLO para desarrollo local: con LEVELS_SKIP_ROLE_CHECK=true se omite
++    // la autenticación por completo y se inyecta una identidad ADMIN falsa (permite
++    // que forge cree/edite mapas sin iniciar sesión). Por defecto —sin la variable—
++    // la autenticación normal sigue activa. NO desplegar en entornos compartidos/producción;
++    // como salvaguarda extra, el bypass se ignora si NODE_ENV=production.
++    if (process.env.LEVELS_SKIP_ROLE_CHECK === 'true' && process.env.NODE_ENV !== 'production') {
++      req.accountId = 'local-dev';
++      req.userRole = 'ADMIN';
++      next();
++      return;
++    }
++
+     try {
+       const authHeader = req.headers.authorization;
+       if (!authHeader?.startsWith('Bearer ')) {
+diff --git a/src/presentation/middlewares/RequireRoleMiddleware.ts b/src/presentation/middlewares/RequireRoleMiddleware.ts
+index 0eea505..e1bf60c 100644
+--- a/src/presentation/middlewares/RequireRoleMiddleware.ts
++++ b/src/presentation/middlewares/RequireRoleMiddleware.ts
+@@ -7,6 +7,16 @@ export class RequireRoleMiddleware {
+    */
+   public static create(requiredRole: UserRole) {
+     return (req: Request, res: Response, next: NextFunction): void => {
++      // ⚠️ Bypass SOLO para desarrollo local: con LEVELS_SKIP_ROLE_CHECK=true se
++      // omite la verificación de rol (permite que forge cree/edite mapas sin ADMIN).
++      // Por defecto —sin la variable— la validación de rol sigue activa.
++      // NO activar ni desplegar en entornos compartidos/producción;
++      // como salvaguarda extra, el bypass se ignora si NODE_ENV=production.
++      if (process.env.LEVELS_SKIP_ROLE_CHECK === 'true' && process.env.NODE_ENV !== 'production') {
++        next();
++        return;
++      }
++
+       if (!req.userRole || req.userRole !== requiredRole) {
+         res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+         return;

@@ -93,8 +93,10 @@ describe("DevSecOps Local WebServer E2E (--mock)", () => {
       "pr-review",
       "architecture-vlm",
       "adversarial-security",
+      "real-arrowmaze",
     ]);
     expect(presetsPayload.presets[1]?.images.length).toBe(1);
+    expect(presetsPayload.presets[3]?.images.length).toBe(1);
 
     const reindex1 = (await (
       await fetch(`${running.url}/api/corpus/reindex`, { method: "POST" })
@@ -153,6 +155,70 @@ describe("DevSecOps Local WebServer E2E (--mock)", () => {
     expect(escapeRes.status).toBe(400);
     const escapeJson = (await escapeRes.json()) as { error: string };
     expect(escapeJson.error).toBe("invalid_path");
+  });
+
+  it("serves the ESCENARIO REAL Arrow Maze preset with a real PR diff and Clean Architecture diagram", async () => {
+    const presetsRes = await fetch(`${running.url}/api/presets`);
+    expect(presetsRes.status).toBe(200);
+    const payload = (await presetsRes.json()) as {
+      presets: {
+        id: string;
+        title: string;
+        description: string;
+        repositoryPath: string;
+        diff: string;
+        mermaid: string;
+        images: { kind: string; mimeType: string; base64: string }[];
+      }[];
+    };
+    const preset = payload.presets.find((p) => p.id === "real-arrowmaze");
+    expect(preset).toBeDefined();
+    expect(preset?.title).toContain("ESCENARIO REAL");
+    expect(preset?.description).toContain("NRC25783-G4-ArrowMaze/arrowmaze-backend");
+    expect(preset?.diff).toContain(
+      "diff --git a/src/application/use-cases/Login.ts b/src/application/use-cases/Login.ts",
+    );
+    expect(preset?.diff).toContain("LEVELS_SKIP_ROLE_CHECK");
+    expect(preset?.mermaid).toContain("JsonAccountRepository");
+    expect(preset?.images.length).toBe(1);
+    expect(preset?.images[0]?.mimeType).toBe("image/png");
+
+    const createRes = await fetch(`${running.url}/api/cases`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id: "e2e-real-arrowmaze",
+        repositoryPath: preset?.repositoryPath ?? ".",
+        diff: preset?.diff ?? "",
+        mermaid: preset?.mermaid ?? "",
+        images: preset?.images ?? [],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+
+    const reviewRes = await fetch(`${running.url}/api/cases/e2e-real-arrowmaze/review`, {
+      method: "POST",
+    });
+    expect(reviewRes.status).toBe(200);
+    const report = (await reviewRes.json()) as {
+      diagram: {
+        valid: boolean;
+        error: string | null;
+        nodeCount: number;
+        edgeCount: number;
+        violations: unknown[];
+      } | null;
+      vision: { error: string | null }[];
+    };
+
+    expect(report.diagram).not.toBeNull();
+    expect(report.diagram?.error).toBeNull();
+    expect(report.diagram?.valid).toBe(true);
+    expect(report.diagram?.nodeCount).toBe(21);
+    expect(report.diagram?.edgeCount).toBe(29);
+    expect(report.diagram?.violations.length).toBe(0);
+    expect(report.vision.length).toBe(1);
+    expect(report.vision[0]?.error).toBeNull();
   });
 
   it("runs full review via POST and SSE stream, handles XSS safely, and exports JSON & MD", async () => {

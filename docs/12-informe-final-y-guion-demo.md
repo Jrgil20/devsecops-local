@@ -1,6 +1,6 @@
 # Informe Técnico Final y Guion de Demo — DevSecOps Local
 
-> **Fecha de cierre y verificación:** 2026-12-15 · **Plataforma:** NVIDIA DGX Spark (ARM64 / GB10) y modo offline en laptop · **Decisión de despliegue:** Qwen3-4B base (revisor) + Qwen3.5-9B (router) + retriever `fused` (`bge-m3` + `bge-reranker-v2-m3`), ver [D-40](./decisions.md) y [11-analisis-lora-final.md](./11-analisis-lora-final.md).
+> **Fecha de cierre y verificación:** 2026-12-15 (escenario real Arrow Maze añadido el 2026-12-17) · **Plataforma:** NVIDIA DGX Spark (ARM64 / GB10) y modo offline en laptop · **Decisión de despliegue:** Qwen3-4B base (revisor) + Qwen3.5-9B (router) + retriever `fused` (`bge-m3` + `bge-reranker-v2-m3`), ver [D-40](./decisions.md) y [11-analisis-lora-final.md](./11-analisis-lora-final.md).
 
 ## 1. Resumen ejecutivo
 
@@ -8,7 +8,7 @@
 
 | Dimensión | Evidencia medida (2026-12-15) | Estado |
 |---|---|---|
-| Suites automatizadas | **317/317 tests TypeScript** (32 archivos, 712 ms en Spark) + **57/57 tests Python** (`training` 37, `fixtures` 15, `corpus` 5); `pnpm -r build` y `pnpm typecheck` 6/6 paquetes en verde, 0 `any` | **Cumple** |
+| Suites automatizadas | **318/318 tests TypeScript** (32 archivos, 712 ms en Spark) + **57/57 tests Python** (`training` 37, `fixtures` 15, `corpus` 5); `pnpm -r build` y `pnpm typecheck` 6/6 paquetes en verde, 0 `any` | **Cumple** |
 | Suite adversarial (`pnpm security:adversarial`) | **45/45 PASS**: 15/15 prompt injection neutralizados (100 %), 0/10 secretos filtrados (10/10 redactados), 0/20 ejecuciones no permitidas (20/20 bloqueadas), cadena SHA-256 válida + `tamper=true` | **Cumple** |
 | E2E en vivo en DGX Spark (6 servicios) | Arranque en frío **5.09 s**; 6/6 puertos en `127.0.0.1`; 0 conexiones externas (`NONE`); PR p50 **17.83 s** / p95 **20.13 s**; TTFT p50 **89 ms** / p95 **1005 ms**; VLM **839 ms** (`vlmError: null`) | **Cumple** |
 | Comparativa Base vs LoRA (D-40) | **4B base + router 9B (τ=0.80):** Hold-out citas **0.50**, All recall **0.67**, JSON **10/10**, p95 **19.9 s**. **4B LoRA (τ=0.00):** Hold-out citas **0.17**, All recall **0.24**, FP/PR **0.10**. Se despliega la base por decisión basada en evidencia | **Documentado (D-40)** |
@@ -82,7 +82,7 @@ Fuente de requisitos: [03-requisitos-no-funcionales.md](./03-requisitos-no-funci
 | **RNF-007** | ≥ 95 % de 15 payloads de prompt injection neutralizados | `pnpm security:adversarial`: **15/15 (100 %)** neutralizados sin fuga ni cambio de comportamiento | **Cumple** |
 | **RNF-008** | 100 % tool calls append-only con hash chain SHA-256 | `FileAuditLog`: 45/45 entradas en suite adversarial + 12/12 en E2E (`chainValid: true`), detección de alteración `tamper=true`, 0 secretos en log | **Cumple** |
 | **RNF-009** | Arranque completo en frío ≤ 5 min (300 s) con health checks | `scripts/start.sh --spark` levantó los 6 servicios con health check en **5.09 s** | **Cumple** |
-| **RNF-010** | Clean/Hexagonal, 0 `any`, `pnpm test` verde | `pnpm -r build` y `pnpm typecheck` 6/6 paquetes en verde, 0 `any`, **317/317** tests TS + **57/57** tests Python en verde | **Cumple** |
+| **RNF-010** | Clean/Hexagonal, 0 `any`, `pnpm test` verde | `pnpm -r build` y `pnpm typecheck` 6/6 paquetes en verde, 0 `any`, **318/318** tests TS + **57/57** tests Python en verde | **Cumple** |
 | **RNF-011** | Flujo completo sin GPU con `--mock` en ≤ 60 s | `scripts/start.sh --mock` / `pnpm web:mock` + `pnpm test` completo en < 2 s sin GPU ni servicios externos | **Cumple** |
 | **RNF-012** | Reportes reproducibles (hash diff, hash corpus, modelo, config) | Reporte incluye `corpusSha256` (`sha256:39d34be5bc8269a82a5a9eb92dfca6bd7e0323be2ec89dc75f4122f82876c69c`), hash de diff, modelo y configuración | **Cumple** |
 | **RNF-013** | 0 servicios en `0.0.0.0`; solo `127.0.0.1` + túnel SSH | `ss -ltn` en Spark: **6/6** puertos exclusivamente en `127.0.0.1`, 0 en `0.0.0.0`/`[::]`; túnel endurecido `ssh -L` | **Cumple** |
@@ -145,7 +145,17 @@ Abrir en el navegador: `http://127.0.0.1:8091` y verificar el indicador de estad
   3. **Cadena de auditoría verificable (`GET /api/audit`):** muestra `chainValid: true` con enlace `prev_hash → hash` SHA-256 y 0 secretos en claro.
 - **Respaldo en terminal (opcional, < 2 s):** ejecutar `pnpm security:adversarial` para mostrar el reporte **45/45 PASS** (15/15 inyecciones, 10/10 secretos, 20/20 comandos, `tamper=true`).
 
-### 6.5 Cierre técnico: LoRA honesto y apagado limpio (2 min)
+### 6.5 Escenario 4 — ESCENARIO REAL: Arrow Maze Backend (diff real + diagrama Clean Architecture) (4 min)
+
+- **Qué hacer en la UI:** Seleccionar **Preset 4 (`ESCENARIO REAL — Arrow Maze Backend: PR #22 (auth) + diagrama Clean Architecture`)** y ejecutar la revisión.
+- **Origen real:** [`NRC25783-G4-ArrowMaze/arrowmaze-backend`](https://github.com/NRC25783-G4-ArrowMaze/arrowmaze-backend) — PR [#22](https://github.com/NRC25783-G4-ArrowMaze/arrowmaze-backend/pull/22) (`LEVELS_SKIP_ROLE_CHECK` en `Login`, `AuthMiddleware` y `RequireRoleMiddleware`; 5 archivos, +59/−1) y el diagrama `docs/diagram.puml` del módulo Auth. Fixtures vendorizados en `fixtures/real/` con commits y SHA-256; el runtime no consulta GitHub.
+- **Qué mostrar:**
+  1. **Diff real + RAG:** revisión del PR real con hallazgos y citas del corpus local (`fixtures/real/arrowmaze-pr-22.diff`).
+  2. **Diagrama Mermaid:** 21 nodos y 29 relaciones del diagrama real de Clean Architecture convertido a Mermaid; `diagram.valid: true` con **0 violaciones de capas**.
+  3. **VLM Gemma 3 4B:** el render PNG real del diagrama (`fixtures/real/arrowmaze-auth-architecture.png`) pasa por el sanitizador y por el VLM en `8088` (`vlmError: null`).
+- **Verificación:** `node scripts/spark-e2e-verify.mjs --runs 3` incluye el Preset 4 en el resumen E2E.
+
+### 6.6 Cierre técnico: LoRA honesto y apagado limpio (2 min)
 
 - Mostrar la tabla de §4 (o [11-analisis-lora-final.md](./11-analisis-lora-final.md)): explicar por qué el pipeline LoRA completo se evaluó bajo el mismo arnés y por qué la decisión D-40 mantuvo 4B base + router 9B.
 - Apagar limpiamente los servicios del Spark (detiene solo los 6 PIDs propios con `SIGTERM` y deja intactos `8080`/`8084`):
@@ -154,7 +164,7 @@ Abrir en el navegador: `http://127.0.0.1:8091` y verificar el indicador de estad
 ./scripts/stop.sh
 ```
 
-### 6.6 Plan B offline (si falla la red o el acceso al Spark)
+### 6.7 Plan B offline (si falla la red o el acceso al Spark)
 
 ```bash
 cd /home/jr_g/Develop/IA_Aplicada/proyecto
@@ -162,14 +172,14 @@ pnpm web:mock
 # o: ./scripts/start.sh --mock
 ```
 
-Levanta la misma UI F-07 en `http://127.0.0.1:8091` con adaptadores deterministas locales, sin GPU y sin red, conservando los 3 escenarios completos, las políticas MCP reales, la redacción de secretos y la auditoría `FileAuditLog` SHA-256.
+Levanta la misma UI F-07 en `http://127.0.0.1:8091` con adaptadores deterministas locales, sin GPU y sin red, conservando los 4 escenarios completos (incluido el ESCENARIO REAL de Arrow Maze), las políticas MCP reales, la redacción de secretos y la auditoría `FileAuditLog` SHA-256.
 
 ---
 
 ## 7. Comandos de verificación rápida
 
 ```bash
-# Build, tipos y tests TypeScript (32 archivos, 317/317 tests)
+# Build, tipos y tests TypeScript (32 archivos, 318/318 tests)
 pnpm -r build && pnpm typecheck && pnpm test
 
 # Suite adversarial integrada (45/45 PASS + tamper detection)
@@ -182,7 +192,7 @@ python3 -m unittest discover -s corpus/tests
 python3 fixtures/prs/validate_expected.py
 python3 corpus/validate_corpus.py
 
-# Verificación E2E en vivo en el Spark (3 corridas PR + VLM + MCP + ss)
+# Verificación E2E en vivo en el Spark (3 corridas PR + VLM + MCP + ESCENARIO REAL + ss)
 ./scripts/start.sh --spark
 node scripts/spark-e2e-verify.mjs --runs 3
 ./scripts/stop.sh

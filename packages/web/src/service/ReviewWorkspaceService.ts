@@ -975,6 +975,25 @@ export class ReviewWorkspaceService {
       "+export function ping(): string { return awsKey.slice(0, 4); }",
     ].join("\n");
 
+    const realDiffPath = join(this.#fixturesDir, "real", "arrowmaze-pr-22.diff");
+    const realDiff = existsSync(realDiffPath) ? await readFile(realDiffPath, "utf8") : "";
+    const realDiagramPath = join(
+      this.#fixturesDir,
+      "real",
+      "arrowmaze-auth-architecture.mmd",
+    );
+    const realDiagram = existsSync(realDiagramPath)
+      ? await readFile(realDiagramPath, "utf8")
+      : "";
+    const realDiagramImagePath = join(
+      this.#fixturesDir,
+      "real",
+      "arrowmaze-auth-architecture.png",
+    );
+    const realDiagramImageBase64 = existsSync(realDiagramImagePath)
+      ? (await readFile(realDiagramImagePath)).toString("base64")
+      : "";
+
     return [
       {
         id: "pr-review",
@@ -1044,6 +1063,38 @@ export class ReviewWorkspaceService {
               title: "Escape attempt",
               body: "Should be blocked by PathGuard/schema",
             },
+          },
+        ],
+      },
+      {
+        id: "real-arrowmaze",
+        title:
+          "4. ESCENARIO REAL — Arrow Maze Backend: PR #22 (auth) + diagrama Clean Architecture",
+        description:
+          "Caso real de github.com/NRC25783-G4-ArrowMaze/arrowmaze-backend: diff verbatim del PR #22 (bypass de auth local en Login, AuthMiddleware y RequireRoleMiddleware) junto al diagrama Clean Architecture del módulo Auth (docs/diagram.puml en Mermaid) y su render PNG para el VLM. Valida capas, citas RAG y visión sobre un PR real.",
+        repositoryPath: ".",
+        diff: realDiff,
+        mermaid: realDiagram,
+        images:
+          realDiagramImageBase64.length > 0
+            ? [
+                {
+                  kind: "diagram",
+                  mimeType: "image/png",
+                  base64: realDiagramImageBase64,
+                },
+              ]
+            : [],
+        suggestedTools: [
+          {
+            label: "Leer ADR-001 (regla de capas)",
+            tool: "repo.read",
+            args: { path: "corpus/adr/ADR-001.md" },
+          },
+          {
+            label: "Leer ARCH-001 (regla de dependencia)",
+            tool: "repo.read",
+            args: { path: "corpus/architecture/ARCH-001.md" },
           },
         ],
       },

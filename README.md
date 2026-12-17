@@ -33,7 +33,7 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [x] Seis vertientes con adaptadores, tests y mediciones en el Spark
 - [x] Set dorado v2 con hold-out, arnés de evaluación y generador del dataset LoRA
 - [x] Evaluación base vs LoRA en el Spark (resultado negativo documentado; se mantiene 4B base + router 9B, ver [análisis LoRA](./docs/11-analisis-lora-final.md) y D-40)
-- [x] UI y demo end-to-end sobre el DGX Spark (317 tests TS + 57 Python, suite adversarial 45/45, E2E 6 pilares verificado; ver [informe final y guion de demo](./docs/12-informe-final-y-guion-demo.md))
+- [x] UI y demo end-to-end sobre el DGX Spark (318 tests TS + 57 Python, suite adversarial 45/45, E2E 6 pilares verificado; ver [informe final y guion de demo](./docs/12-informe-final-y-guion-demo.md))
 - [ ] PoC HardwareGuard AI (alcance reducido, después del núcleo) — ver hoja de ruta
 
 ## Inicio rápido

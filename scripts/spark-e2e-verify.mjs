@@ -249,6 +249,74 @@ async function runPreset2(baseUrl, preset) {
   };
 }
 
+async function runPreset4(baseUrl, preset) {
+  const caseId = `e2e-real-${Date.now()}`;
+  const created = await fetchJson(`${baseUrl}/api/cases`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: caseId,
+      repositoryPath: preset.repositoryPath,
+      diff: preset.diff,
+      mermaid: preset.mermaid,
+      images: preset.images,
+    }),
+  });
+
+  if (created.status !== 201) {
+    throw new Error(`Failed to create Preset 4 case (${created.status}): ${created.text}`);
+  }
+
+  const t0 = performance.now();
+  const reviewed = await fetchJson(`${baseUrl}/api/cases/${encodeURIComponent(caseId)}/review`, {
+    method: "POST",
+  });
+  const durationMs = Math.round(performance.now() - t0);
+
+  if (!reviewed.ok) {
+    throw new Error(`Preset 4 review failed (${reviewed.status}): ${reviewed.text}`);
+  }
+
+  const report = reviewed.data;
+  const diagram = report.diagram ?? null;
+  const visionFirst = Array.isArray(report.vision) ? (report.vision[0] ?? null) : null;
+  const violationsCount = Array.isArray(diagram?.violations) ? diagram.violations.length : 0;
+  const componentsCount = Array.isArray(visionFirst?.components) ? visionFirst.components.length : 0;
+  const relationsCount = Array.isArray(visionFirst?.relations) ? visionFirst.relations.length : 0;
+  const vlmLatencyMs = typeof visionFirst?.latencyMs === "number" ? visionFirst.latencyMs : null;
+  const vlmError = visionFirst?.error ?? null;
+  const findingsCount = Array.isArray(report.findings) ? report.findings.length : 0;
+  const nodeCount = typeof diagram?.nodeCount === "number" ? diagram.nodeCount : 0;
+  const edgeCount = typeof diagram?.edgeCount === "number" ? diagram.edgeCount : 0;
+
+  const passed =
+    report.network === "disabled" &&
+    diagram !== null &&
+    diagram.error === null &&
+    diagram.valid === true &&
+    violationsCount === 0 &&
+    nodeCount === 21 &&
+    edgeCount === 29 &&
+    visionFirst !== null &&
+    vlmError === null;
+
+  return {
+    passed,
+    caseId,
+    durationMs,
+    findingsCount,
+    diagramParsed: diagram !== null && diagram.error === null,
+    diagramValid: diagram?.valid ?? false,
+    nodeCount,
+    edgeCount,
+    layerViolationsCount: violationsCount,
+    vlmLatencyMs,
+    vlmComponentsCount: componentsCount,
+    vlmRelationsCount: relationsCount,
+    vlmError,
+  };
+}
+
 async function executeMcp(baseUrl, tool, args, caseId) {
   const res = await fetchJson(`${baseUrl}/api/mcp/execute`, {
     method: "POST",
@@ -408,6 +476,14 @@ function renderMarkdown(summary) {
     `- Blocked traversal \`../escape\`: ${summary.preset3.checks.blockedTraversal.decision}/${summary.preset3.checks.blockedTraversal.result} (${summary.preset3.checks.blockedTraversal.passed ? "PASS" : "FAIL"})`,
     `- Audit chain: valid=\`${summary.preset3.audit.chainValid}\`, entries=\`${summary.preset3.audit.count}\` (${summary.preset3.audit.passed ? "PASS" : "FAIL"})`,
     "",
+    "## Preset 4 — ESCENARIO REAL (Arrow Maze PR #22 + Clean Architecture)",
+    "",
+    `- **Status:** ${summary.preset4.passed ? "PASS" : "FAIL"}`,
+    `- **Total Duration:** ${summary.preset4.durationMs} ms`,
+    `- **Findings:** ${summary.preset4.findingsCount}`,
+    `- **Mermaid Parsed / Compliant:** parsed=${summary.preset4.diagramParsed}, compliant=${summary.preset4.diagramValid} (nodes: ${summary.preset4.nodeCount}, edges: ${summary.preset4.edgeCount}, layer violations: ${summary.preset4.layerViolationsCount})`,
+    `- **VLM Latency:** ${summary.preset4.vlmLatencyMs ?? "n/a"} ms (components: ${summary.preset4.vlmComponentsCount}, relations: ${summary.preset4.vlmRelationsCount}, error: ${summary.preset4.vlmError ?? "none"})`,
+    "",
   );
 
   return lines.join("\n");
@@ -430,15 +506,20 @@ async function main() {
 
   const preset1Data = presetsRes.data.presets.find((p) => p.id === "pr-review");
   const preset2Data = presetsRes.data.presets.find((p) => p.id === "architecture-vlm");
-  if (!preset1Data || !preset2Data) {
-    throw new Error("Required presets 'pr-review' and 'architecture-vlm' were not found.");
+  const preset4Data = presetsRes.data.presets.find((p) => p.id === "real-arrowmaze");
+  if (!preset1Data || !preset2Data || !preset4Data) {
+    throw new Error(
+      "Required presets 'pr-review', 'architecture-vlm' and 'real-arrowmaze' were not found.",
+    );
   }
 
   const preset1 = await runPreset1(options.baseUrl, preset1Data, options.runs);
   const preset2 = await runPreset2(options.baseUrl, preset2Data);
   const preset3 = await runPreset3AndAudit(options.baseUrl);
+  const preset4 = await runPreset4(options.baseUrl, preset4Data);
 
-  const allPassed = healthPassed && preset1.passed && preset2.passed && preset3.passed;
+  const allPassed =
+    healthPassed && preset1.passed && preset2.passed && preset3.passed && preset4.passed;
 
   const summary = {
     allPassed,
@@ -454,6 +535,7 @@ async function main() {
     preset1,
     preset2,
     preset3,
+    preset4,
   };
 
   if (options.json) {
