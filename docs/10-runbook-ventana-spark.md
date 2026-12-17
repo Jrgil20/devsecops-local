@@ -269,3 +269,21 @@ Mismo arnés y contrato que §12:
 - Diagnóstico: el LoRA aprendió el esquema JSON y se volvió conservador (6 hallazgos en 10 PR, 0–1 por PR frente a la distribución del dataset con 112/198 filas de un solo hallazgo); acierta 5/21 defectos y cita 2/21. En hold-out solo acierta y cita PR-007-D1 (OWASP-LLM-03); PR-005-D1 y PR-009-D1/D2 se pierden. PR-005-D2 sigue sin documento gold en contexto (OWASP-LLM-03 no entra en k=5 para PR-005).
 - Decisión: **no se adopta el LoRA**; el reviewer de despliegue sigue siendo **4B base + router 9B** (`τ=0.80`). Se documenta en `docs/decisions.md` (D-40). No se hace barrido de lr ni se toca el scorer; un reintento de LoRA requeriría revisar el balance del dataset (sesgo a un solo hallazgo), no más épocas a ciegas.
 - Análisis completo frente a las expectativas del final, causas y plan de mejora: [11-analisis-lora-final.md](./11-analisis-lora-final.md).
+
+## 14. Revisor para la demo — LoRA externo Qwen3.5-4B (2026-12-17)
+
+Para la presentación el reviewer de `8087` pasa a un fine-tune LoRA público de Qwen3.5-4B entrenado para revisión QA/seguridad de diffs, liviano para probar en la laptop sin Spark.
+
+| Elemento | Valor |
+|---|---|
+| Repo HF | `iknowkungfubar/hermes-qa-security-reviewer-Qwen3.5-4B-GGUF` (Apache-2.0) |
+| Base y LoRA | `Qwen/Qwen3.5-4B`; LoRA SFT BF16 `r=16, α=32` + Dr. GRPO RLVR con LoRA `r=8, α=16` |
+| Archivo | `~/models/hermes-qa-security-reviewer-qwen3.5-4b/hermes-qa-security-reviewer-qwen3.5-4b-Q5_K_M.gguf` (3.161.425.696 bytes, SHA-256 `feb3e111279d1230f3a69cadbdfadc68c267255c1243bfa60c9b3980ba63436d`) |
+| Arranque | `scripts/start.sh --spark` y `scripts/launch-demo.sh` apuntan a esa ruta; el `llama-server` del reviewer usa `--jinja --chat-template-kwargs '{"enable_thinking":false}'` |
+| Descarga en Spark | `python3 scripts/download_models.py reviewer` o copiar el GGUF por rsync a la misma ruta |
+
+Prueba local en laptop (i5-10310U, CPU, `bge-m3` en `8089`):
+
+- `node scripts/review-smoke.mjs` (PR-001): JSON válido, 1 finding blocker citado, cadena de auditoría válida.
+- `node evaluation/run_golden_set.mjs --retriever hybrid --holdout-only --label hermes-4b-local-hybrid` (`evaluation/runs/2026-12-17T18-14-37-974Z`): JSON 3/3, hold-out recall 0.67 (4/6), precisión 0.67, FP/PR 0.67, p50 133 s/PR en CPU. `citedRecall 0.00` porque el retriever `hybrid` local no trae los documentos de regla que sí trae el `fused` congelado (los 2 defectos no detectados son `STYLE-001`).
+- Pendiente en Spark: repetir el arnés con `--retriever fused` (reranker + router 9B) y actualizar D-41 y el informe final con el resultado medido. Las métricas de §12–§13 y D-40 corresponden al reviewer anterior (Qwen3-4B base/LoRA + router 9B).

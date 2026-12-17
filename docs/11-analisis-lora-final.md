@@ -1,5 +1,7 @@
 # Análisis del LoRA 4B frente a las expectativas del final
 
+> **Actualización 2026-12-17:** para la demo el reviewer de `8087` cambió a un LoRA externo (`hermes-qa-security-reviewer-qwen3.5-4b`, D-41, runbook §14). Este documento describe la comparativa Base vs LoRA Qwen3-4B medida el 2026-12-15.
+
 > Documentado el 2026-12-15. Resume qué tan lejos quedó el LoRA Qwen3-4B de las expectativas de la entrega final, por qué ocurrió y qué acciones tienen más sentido antes de presentar. La evidencia numérica cruda está en [10-runbook-ventana-spark.md](./10-runbook-ventana-spark.md) §13 y [decisions.md](./decisions.md) D-40.
 
 ## 1. Resumen ejecutivo

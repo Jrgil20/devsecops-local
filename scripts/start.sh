@@ -12,7 +12,7 @@ fi
 # Rutas verificadas en DGX Spark (sobrescribibles por variables de entorno).
 LLAMA_SERVER="${LLAMA_SERVER:-$HOME/llama.cpp/build/bin/llama-server}"
 BGE_MODEL="${BGE_MODEL:-$HOME/devsecops-local/models/bge-m3/bge-m3-f16.gguf}"
-LLM_MODEL="${LLM_MODEL:-$HOME/models/qwen3-4b/qwen3-4b-q4_k_m.gguf}"
+LLM_MODEL="${LLM_MODEL:-$HOME/models/hermes-qa-security-reviewer-qwen3.5-4b/hermes-qa-security-reviewer-qwen3.5-4b-Q5_K_M.gguf}"
 VLM_MODEL="${VLM_MODEL:-$HOME/models/gemma-3-4b-it-GGUF/gemma-3-4b-it-Q8_0.gguf}"
 VLM_MMPROJ="${VLM_MMPROJ:-$HOME/models/gemma-3-4b-it-GGUF/mmproj-model-f16.gguf}"
 RERANKER_MODEL="${RERANKER_MODEL:-$HOME/models/reranker/bge-reranker-v2-m3-Q4_K_M.gguf}"
@@ -131,6 +131,7 @@ if [ "$MODE" = "spark" ]; then
   start_bg "llm" "$LLAMA_SERVER" \
     --host 127.0.0.1 --port 8087 \
     -m "$LLM_MODEL" \
+    --jinja --chat-template-kwargs '{"enable_thinking":false}' \
     -c 32768 -np 1 -ngl 99
 
   start_bg "vlm" "$LLAMA_SERVER" \

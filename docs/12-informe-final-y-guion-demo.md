@@ -1,6 +1,6 @@
 # Informe Técnico Final y Guion de Demo — DevSecOps Local
 
-> **Fecha de cierre y verificación:** 2026-12-15 (escenario real Arrow Maze añadido el 2026-12-17) · **Plataforma:** NVIDIA DGX Spark (ARM64 / GB10) y modo offline en laptop · **Decisión de despliegue:** Qwen3-4B base (revisor) + Qwen3.5-9B (router) + retriever `fused` (`bge-m3` + `bge-reranker-v2-m3`), ver [D-40](./decisions.md) y [11-analisis-lora-final.md](./11-analisis-lora-final.md).
+> **Fecha de cierre y verificación:** 2026-12-15 (escenario real Arrow Maze añadido el 2026-12-17) · **Plataforma:** NVIDIA DGX Spark (ARM64 / GB10) y modo offline en laptop · **Decisión de despliegue:** `hermes-qa-security-reviewer` Qwen3.5-4B + LoRA (revisor, [D-41](./decisions.md)) + Qwen3.5-9B (router) + retriever `fused` (`bge-m3` + `bge-reranker-v2-m3`); las métricas de §4 corresponden a la comparativa Qwen3-4B base vs LoRA ([D-40](./decisions.md), [11-analisis-lora-final.md](./11-analisis-lora-final.md)) y la re-medición en Spark con el reviewer nuevo queda pendiente.
 
 ## 1. Resumen ejecutivo
 
@@ -22,7 +22,7 @@ Todos los servicios escuchan exclusivamente en `127.0.0.1` (verificado con `ss -
 
 | Puerto (`127.0.0.1`) | Servicio / Modelo | Rol en los 6 pilares | Arranque / verificación |
 |---|---|---|---|
-| `8087` | `llama-server` · **Qwen3-4B base** (Q4_K_M) | Pilar 1 (LLM local revisor JSON + SSE/TTFT) | `scripts/start.sh --spark` |
+| `8087` | `llama-server` · **hermes-qa-security-reviewer Qwen3.5-4B** (LoRA, Q5_K_M, [D-41](./decisions.md)) | Pilar 1 (LLM local revisor JSON + SSE/TTFT) | `scripts/start.sh --spark` |
 | `8088` | `llama-server` · **Gemma 3 4B Q8_0 + mmproj** | Pilar 2 (VLM multimodal sobre diagramas/capturas) | `scripts/start.sh --spark` |
 | `8089` | `llama-server` · **bge-m3 F16** | Pilar 4 (RAG — embeddings 1024-d) | `scripts/start.sh --spark` |
 | `8091` | `@devsecops/web` (Node 22 `node:http`) | UI web F-07 + API REST/SSE + orquestador + MCP + auditoría | `scripts/start.sh --spark` / `--mock` |
@@ -43,7 +43,7 @@ Todos los servicios escuchan exclusivamente en `127.0.0.1` (verificado con `ss -
 | **2. VLM multimodal** | `packages/infrastructure/src/vision` (`LlamaVisionAdapter` + `sanitizeImageBase64` + frontera `<untrusted_image>`) + `packages/core/src/diagram` (parser Mermaid determinista) | Preset 2 en vivo (`06-layering.mmd` + PNG real contra Gemma 3 4B en `8088`): `839 ms` total, VLM `823 ms`, `vlmError: null`, 3 violaciones de capas (`ADR-001`) | `packages/infrastructure/src/vision`, `packages/core/src/diagram` |
 | **3. MCP + Sandbox** | `packages/mcp` (`AllowlistPolicy` deny-by-default, `PathGuard`, `ToolRegistry` con 5 tools: `repo.list`, `repo.read`, `checks.run`, `cve.lookup`, `report.create`, `DockerSandbox`) | Preset 3 en vivo: `repo.list`, `cve.lookup`, `report.create` permitidos (`allow/ok`); `rm -rf /` y `../escape` bloqueados (`deny/blocked`); 20/20 ejecuciones no permitidas bloqueadas | `packages/mcp`, `security/allowlist.json`, `pnpm security:adversarial` |
 | **4. RAG con citas** | `packages/rag` (`HybridIndex` + citas `[DOC: id · sección]`) + `evaluation/fused_retriever.mjs` (`bge-m3` + `bge-reranker-v2-m3`) + `corpus/` | Corpus validado: **18 documentos, 155 chunks** (`corpusSha256: sha256:39d34be5bc8269a82a5a9eb92dfca6bd7e0323be2ec89dc75f4122f82876c69c`); Preset 1: 5/5 citas resueltas en las 3 corridas; Hit Rate@k hold-out 5/6 = 0.83 | `python3 corpus/validate_corpus.py`, `packages/rag` |
-| **5. LoRA fine-tuning** | `training/` (`generate_dataset.py`, `split_dataset.py`, receta y exportación GGUF Q4_K_M de Qwen3-4B) + arnés `evaluation/run_golden_set.mjs` | Pipeline completo y reproducible (dataset v3, 3 épocas, GGUF 2.4 GB); evaluación con el mismo contrato congelado contra 4B base; decisión honesta D-40 de mantener la base | [11-analisis-lora-final.md](./11-analisis-lora-final.md), [decisions.md](./decisions.md) D-40 |
+| **5. LoRA fine-tuning** | Revisor desplegado: modelo entrenado con LoRA para revisión QA/seguridad de diffs (`hermes-qa-security-reviewer-qwen3.5-4b`, Qwen3.5-4B + LoRA, GGUF Q5_K_M, D-41) + `training/` (`generate_dataset.py`, `split_dataset.py`, receta y exportación GGUF Q4_K_M de Qwen3-4B) y arnés `evaluation/run_golden_set.mjs` | Revisor LoRA en `8087` (JSON estricto y citas; smoke local OK, runbook §14); pipeline LoRA propio completo y reproducible (dataset v3, 3 épocas, GGUF 2.4 GB) evaluado con el mismo contrato congelado contra 4B base; decisión D-40 de no adoptar ese adaptador | [11-analisis-lora-final.md](./11-analisis-lora-final.md), [decisions.md](./decisions.md) D-40/D-41 |
 | **6. Seguridad para LLMs** | `packages/core/src/security` (`SecretScanner`, `InjectionGuard`, `AuditChain`), `packages/infrastructure/src/audit` (`FileAuditLog` JSONL con lock), UI sin `innerHTML` | `pnpm security:adversarial`: **45/45 PASS** (15/15 inyecciones, 10/10 secretos redactados, 20/20 comandos bloqueados), 45 entradas `FileAuditLog` con cadena SHA-256 válida, `tamper=true`, 0 secretos en log | `security/run_adversarial_suite.mjs`, `security/README.md` |
 
 ---

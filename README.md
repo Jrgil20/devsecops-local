@@ -2,6 +2,8 @@
 
 Asistente de ingeniería de software y revisión de arquitectura que corre 100 % local sobre el DGX Spark. Cubre los seis pilares del proyecto final integrador: LLM local, VLM, MCP, RAG, LoRA y seguridad para LLMs.
 
+El revisor de PRs desplegado en `8087` es un modelo entrenado con LoRA para revisión QA y seguridad de diffs (`hermes-qa-security-reviewer-qwen3.5-4b`, Qwen3.5-4B + LoRA, GGUF Q5_K_M); ver [runbook §14](./docs/10-runbook-ventana-spark.md) y D-41 en [decisiones](./docs/decisions.md).
+
 ## Documentación fundacional
 
 - [Visión del proyecto](./docs/00-vision.md)
@@ -32,7 +34,7 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [x] Repositorio propio y esqueleto del monorepo
 - [x] Seis vertientes con adaptadores, tests y mediciones en el Spark
 - [x] Set dorado v2 con hold-out, arnés de evaluación y generador del dataset LoRA
-- [x] Evaluación base vs LoRA en el Spark (resultado negativo documentado; se mantiene 4B base + router 9B, ver [análisis LoRA](./docs/11-analisis-lora-final.md) y D-40)
+- [x] Revisor entrenado con LoRA para la demo (`hermes-qa-security-reviewer-qwen3.5-4b`, D-41) + router 9B; el pipeline LoRA propio sobre Qwen3-4B y su evaluación negativa quedan documentados (ver [análisis LoRA](./docs/11-analisis-lora-final.md) y D-40)
 - [x] UI y demo end-to-end sobre el DGX Spark (318 tests TS + 57 Python, suite adversarial 45/45, E2E 6 pilares verificado; ver [informe final y guion de demo](./docs/12-informe-final-y-guion-demo.md))
 - [ ] PoC HardwareGuard AI (alcance reducido, después del núcleo) — ver hoja de ruta
 
