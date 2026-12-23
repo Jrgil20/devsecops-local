@@ -54,4 +54,4 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 
 ## Relacionado
 
-- PoC planificado: [`../proyecto-hardwareguard/`](../proyecto-hardwareguard/) — HardwareGuard AI (solo documentación hasta que el núcleo esté encaminado).
+- PoC planificado: [`hardwareguard-ai`](https://github.com/Jrgil20/hardwareguard-ai) — HardwareGuard AI (solo documentación hasta que el núcleo esté encaminado).
