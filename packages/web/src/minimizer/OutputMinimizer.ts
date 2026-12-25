@@ -124,6 +124,27 @@ function minimizeDiagram(
   return {
     ...diagram,
     error: diagram.error !== null ? minimizeText(diagram.error, options) : null,
+    ...(diagram.graph !== undefined
+      ? {
+          graph: {
+            direction: diagram.graph.direction,
+            nodes: diagram.graph.nodes.map((node) => ({
+              ...node,
+              label: minimizeText(node.label, options),
+            })),
+            edges: diagram.graph.edges.map((edge) => ({
+              ...edge,
+              ...(edge.label !== undefined
+                ? { label: minimizeText(edge.label, options) }
+                : {}),
+            })),
+            subgraphs: diagram.graph.subgraphs.map((sub) => ({
+              ...sub,
+              title: minimizeText(sub.title, options),
+            })),
+          },
+        }
+      : {}),
   };
 }
 

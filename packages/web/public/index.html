@@ -3,183 +3,769 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="description" content="Asistente local y offline de revisión de PR, arquitectura Clean/DDD, visión VLM, herramientas MCP en sandbox y auditoría SHA-256." />
   <title>DevSecOps Local — Revisión de PR, Arquitectura y Seguridad</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-brand">
-      <h1>DevSecOps Local</h1>
-      <span class="badge badge-offline" id="badge-network">Red: deshabilitada</span>
-      <span class="badge badge-neutral" id="badge-mode">Modo: cargando...</span>
-      <span class="badge badge-neutral" id="badge-corpus">Corpus: —</span>
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M14 2.5L23.5 6.8V13.8C23.5 19.6 19.4 24.4 14 25.8C8.6 24.4 4.5 19.6 4.5 13.8V6.8L14 2.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M10 14.2L12.8 17L18.2 11.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <h1>DevSecOps Local</h1>
+          <span class="brand-subtitle">Revisión offline · PR, Arquitectura y Seguridad</span>
+        </div>
+      </div>
+
+      <div class="status-strip" role="status" aria-live="polite">
+        <span class="pill pill-emerald" id="badge-network" title="Sin conexiones externas; bind exclusivo en 127.0.0.1">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+            <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" stroke="currentColor" stroke-width="1.5" />
+            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <span id="badge-network-text">127.0.0.1 · Offline</span>
+        </span>
+        <span class="pill pill-neutral" id="badge-mode">Modo: —</span>
+        <span class="pill pill-neutral" id="badge-corpus">Corpus: —</span>
+        <button type="button" class="pill pill-neutral pill-btn" id="badge-audit-top" title="Ver cadena de auditoría SHA-256">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+            <path d="M6.2 9.8L9.8 6.2M5 7L3.8 8.2a2.5 2.5 0 0 0 3.5 3.5L8.5 10.5M7.5 5.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L11 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+          <span id="badge-audit-text">Auditoría</span>
+        </button>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost" id="btn-reindex" title="Reindexar documentos del corpus local">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.8v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Reindexar</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-icon" id="btn-theme" aria-label="Cambiar a tema claro" title="Cambiar tema">
+          <svg class="icon-sun" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5" />
+            <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+          </svg>
+        </button>
+      </div>
     </div>
-    <div class="topbar-actions">
-      <button type="button" class="btn btn-secondary" id="btn-reindex">Reindexar corpus</button>
-      <button type="button" class="btn btn-secondary" id="btn-theme">Tema claro</button>
+
+    <nav class="nav-wrap" aria-label="Vistas del espacio de trabajo">
+      <div class="nav-tabs" role="tablist" aria-label="Secciones principales">
+        <button type="button" role="tab" class="nav-tab" id="tab-review" aria-selected="true" tabindex="0" data-view="review">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M2.5 3.5h11v9h-11zM5.5 6.5h5M5.5 9.5h3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Revisión</span>
+        </button>
+        <button type="button" role="tab" class="nav-tab" id="tab-findings" aria-selected="false" tabindex="-1" data-view="findings">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M8 2.2l6.2 11.1H1.8L8 2.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+            <path d="M8 6.4v3.1M8 11.4h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <span>Hallazgos</span>
+          <span class="tab-count" id="nav-findings-count">0</span>
+        </button>
+        <button type="button" role="tab" class="nav-tab" id="tab-mcp" aria-selected="false" tabindex="-1" data-view="mcp">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M2.5 4.2l3.8 3.8-3.8 3.8M7.8 11.8h5.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Herramientas MCP</span>
+          <span class="tab-count tab-count-subtle" id="nav-mcp-count">5</span>
+        </button>
+        <button type="button" role="tab" class="nav-tab" id="tab-audit" aria-selected="false" tabindex="-1" data-view="audit">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M8 1.8l5.5 2.4v4.1c0 3.3-2.3 5.9-5.5 6.8-3.2-.9-5.5-3.5-5.5-6.8V4.2L8 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+            <path d="M5.7 8.1l1.6 1.6 3.1-3.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Auditoría</span>
+          <span class="tab-count tab-count-subtle" id="nav-audit-count">0</span>
+        </button>
+        <button type="button" role="tab" class="nav-tab" id="tab-evidence" aria-selected="false" tabindex="-1" data-view="evidence">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M2.5 13h11M4.5 10.5V7.5M8 10.5V4M11.5 10.5V6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <span>Evidencia</span>
+          <span class="tab-count tab-count-subtle">6 pilares</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="live-run-bar hidden" id="live-run-bar" aria-live="polite">
+      <div class="live-run-inner">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="live-run-text">Ejecutando revisión en tiempo real…</span>
+        <progress id="live-run-progress" max="7" value="0"></progress>
+      </div>
     </div>
   </header>
 
-  <main class="layout">
-    <section class="card" aria-labelledby="presets-heading">
-      <div class="card-header">
-        <h2 id="presets-heading">Escenarios de demostración</h2>
-        <span class="hint">Cargue un escenario preconfigurado para probar el flujo completo</span>
-      </div>
-      <div class="preset-grid" id="preset-container"></div>
-    </section>
-
-    <div class="grid-two">
-      <section class="card" aria-labelledby="case-form-heading">
-        <div class="card-header">
-          <h2 id="case-form-heading">Caso de revisión</h2>
-          <span class="hint">Todo el procesamiento ocurre en 127.0.0.1</span>
-        </div>
-
-        <form id="case-form" class="stack">
-          <label class="field">
-            <span>Ruta del repositorio (relativa al workspace)</span>
-            <input type="text" id="input-repo-path" value="." required />
-          </label>
-
-          <label class="field">
-            <span>Diff unificado (PR)</span>
-            <textarea id="input-diff" rows="9" placeholder="Pegue aquí un diff unificado (git diff)..."></textarea>
-          </label>
-
-          <label class="field">
-            <span>Diagrama Mermaid (opcional)</span>
-            <textarea id="input-mermaid" rows="5" placeholder="flowchart LR&#10;  subgraph domain [Domain]..."></textarea>
-          </label>
-
-          <div class="field">
-            <div class="row-between">
-              <span>Imágenes adjuntas (máximo 4: PNG, JPEG o WebP)</span>
-              <select id="input-image-kind" aria-label="Tipo de imagen">
-                <option value="diagram">Diagrama de arquitectura</option>
-                <option value="screenshot">Captura de error</option>
-              </select>
+  <main class="workspace">
+    <!-- ==================== VIEW 1: REVISIÓN ==================== -->
+    <section id="panel-review" role="tabpanel" aria-labelledby="tab-review" class="view-panel">
+      <div class="view-inner">
+        <section class="scenarios-section" aria-labelledby="presets-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="presets-heading">Elige un escenario para empezar</h2>
+              <p class="section-sub">Carga un caso real o de prueba con diff, arquitectura Mermaid e imágenes listas para analizar localmente.</p>
             </div>
-            <input type="file" id="input-images" accept="image/png,image/jpeg,image/webp" multiple />
-            <ul class="image-list" id="image-list"></ul>
+            <span class="active-case-chip hidden" id="active-scenario-chip"></span>
           </div>
+          <div class="preset-grid" id="preset-container"></div>
+        </section>
 
-          <div class="row-actions">
-            <button type="submit" class="btn btn-primary" id="btn-run-review">Ejecutar revisión (SSE)</button>
-            <button type="button" class="btn btn-secondary" id="btn-clear-form">Limpiar</button>
-          </div>
-          <p class="status-message" id="form-status" role="status"></p>
-        </form>
-      </section>
+        <div class="review-split">
+          <!-- LEFT: Interactive Case Composer -->
+          <section class="surface case-surface" aria-labelledby="case-form-heading">
+            <div class="surface-head">
+              <div>
+                <h2 id="case-form-heading">Entrada de revisión</h2>
+                <p class="section-sub" id="case-summary-line">Pega un diff, diagrama Mermaid o adjunta capturas</p>
+              </div>
+              <div class="input-stats" id="input-stats"></div>
+            </div>
 
-      <section class="card" aria-labelledby="progress-heading">
-        <div class="card-header">
-          <h2 id="progress-heading">Progreso en tiempo real (SSE) y métricas</h2>
-          <div class="row-actions">
-            <button type="button" class="btn btn-secondary" id="btn-export-json" disabled>Exportar JSON</button>
-            <button type="button" class="btn btn-secondary" id="btn-export-md" disabled>Exportar Markdown</button>
-          </div>
+            <div class="source-toolbar" role="group" aria-label="Importar código o PR">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-workspace-picker" title="Explorar carpetas del workspace">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                  <path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.5h5.3A1.2 1.2 0 0 1 14 5.7v6.6a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12.3V4.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                </svg>
+                <span>Explorar carpeta</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-git-dialog" title="Obtener diff desde git en la carpeta actual">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                  <circle cx="4.5" cy="3.8" r="1.6" stroke="currentColor" stroke-width="1.4" />
+                  <circle cx="4.5" cy="12.2" r="1.6" stroke="currentColor" stroke-width="1.4" />
+                  <circle cx="11.5" cy="6.2" r="1.6" stroke="currentColor" stroke-width="1.4" />
+                  <path d="M4.5 5.4v5.2M11.5 7.8c0 2.5-2.5 2.5-7 2.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                </svg>
+                <span>Git local</span>
+              </button>
+              <label class="btn btn-secondary btn-sm file-btn" title="Cargar archivo .diff, .patch o .mmd desde tu equipo">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                  <path d="M8 11V3m0 0L5 6m3-3l3 3M2.5 11.5v1a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5v-1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Subir .diff / .mmd</span>
+                <input type="file" id="input-text-artifact" class="sr-only" accept=".diff,.patch,.mmd,.mermaid,.txt" />
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-github-dialog" title="Importar PR o clonar repo público de GitHub">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                  <path d="M8 1.6a6.4 6.4 0 0 0-2 12.5c.3.05.4-.14.4-.3v-1.2c-1.8.4-2.2-.8-2.2-.8-.3-.7-.7-.9-.7-.9-.6-.4 0-.4 0-.4.6 0 1 .7 1 .7.6 1 1.5.7 1.9.5.05-.4.2-.7.4-.9-1.4-.15-2.9-.7-2.9-3.1 0-.7.25-1.25.65-1.7-.06-.16-.28-.8.06-1.66 0 0 .54-.17 1.76.66a6 6 0 0 1 3.2 0c1.22-.83 1.76-.66 1.76-.66.34.86.12 1.5.06 1.66.4.45.65 1 .65 1.7 0 2.4-1.5 2.95-2.9 3.1.22.2.43.6.43 1.2v1.8c0 .16.1.35.42.3A6.4 6.4 0 0 0 8 1.6Z" fill="currentColor" />
+                </svg>
+                <span>GitHub PR / Repo</span>
+              </button>
+            </div>
+
+            <div class="inner-tabs" role="tablist" aria-label="Tipo de artefacto">
+              <button type="button" role="tab" class="inner-tab" id="subtab-diff" aria-selected="true" tabindex="0" data-subtab="diff">
+                <span>Diff (PR)</span>
+                <span class="mini-dot hidden" id="dot-diff" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="tab" class="inner-tab" id="subtab-mermaid" aria-selected="false" tabindex="-1" data-subtab="mermaid">
+                <span>Arquitectura</span>
+                <span class="mini-dot hidden" id="dot-mermaid" aria-hidden="true"></span>
+              </button>
+              <button type="button" role="tab" class="inner-tab" id="subtab-images" aria-selected="false" tabindex="-1" data-subtab="images">
+                <span>Imágenes</span>
+                <span class="mini-count" id="count-images">0/4</span>
+              </button>
+            </div>
+
+            <form id="case-form" class="case-form">
+              <div id="subpanel-diff" role="tabpanel" aria-labelledby="subtab-diff" class="subtab-body">
+                <div class="pane-toolbar">
+                  <div class="seg-group" role="group" aria-label="Modo de visualización de diff">
+                    <button type="button" class="seg-btn is-active" id="btn-diff-mode-visual">Vista visual</button>
+                    <button type="button" class="seg-btn" id="btn-diff-mode-edit">Editar código</button>
+                  </div>
+                  <span class="hint" id="diff-meta-label">Sin diff cargado</span>
+                </div>
+                <div id="diff-visual-viewer" class="diff-viewer empty-well">
+                  <p class="empty-inline">Carga un escenario arriba o cambia a <strong>Editar código</strong> para pegar un <code>git diff</code>.</p>
+                </div>
+                <textarea id="input-diff" class="code-input hidden" rows="13" spellcheck="false" placeholder="diff --git a/src/domain/user.ts b/src/domain/user.ts&#10;--- a/src/domain/user.ts&#10;+++ b/src/domain/user.ts&#10;@@ -1,2 +1,4 @@&#10;+import { ... }"></textarea>
+              </div>
+
+              <div id="subpanel-mermaid" role="tabpanel" aria-labelledby="subtab-mermaid" class="subtab-body" hidden>
+                <div class="pane-toolbar">
+                  <div class="seg-group" role="group" aria-label="Modo de visualización de diagrama">
+                    <button type="button" class="seg-btn is-active" id="btn-mermaid-mode-visual">Grafo SVG</button>
+                    <button type="button" class="seg-btn" id="btn-mermaid-mode-edit">Código Mermaid</button>
+                  </div>
+                  <span class="hint" id="mermaid-meta-label">Opcional</span>
+                </div>
+                <div id="mermaid-preview-wrap" class="graph-stage empty-well">
+                  <p class="empty-inline">Sin diagrama Mermaid. Carga el escenario <strong>Arquitectura</strong> o <strong>Arrow Maze</strong>, o pega tu diagrama en <strong>Código Mermaid</strong>.</p>
+                </div>
+                <textarea id="input-mermaid" class="code-input hidden" rows="12" spellcheck="false" placeholder="flowchart LR&#10;  subgraph domain [Domain]&#10;    entity[Entity]&#10;  end&#10;  subgraph infrastructure [Infrastructure]&#10;    repo[Repository]&#10;  end&#10;  entity --> repo&#10;  class entity domain&#10;  class repo infrastructure"></textarea>
+              </div>
+
+              <div id="subpanel-images" role="tabpanel" aria-labelledby="subtab-images" class="subtab-body" hidden>
+                <div class="pane-toolbar">
+                  <label class="inline-select">
+                    <span>Tipo al subir:</span>
+                    <select id="input-image-kind" aria-label="Tipo de imagen">
+                      <option value="diagram">Diagrama de arquitectura</option>
+                      <option value="screenshot">Captura de error</option>
+                    </select>
+                  </label>
+                  <span class="hint">PNG, JPEG o WebP · máx. 4</span>
+                </div>
+
+                <label class="dropzone" id="image-dropzone" for="input-images">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true">
+                    <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16.5v1A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span class="dropzone-title">Arrastra imágenes aquí o haz clic para seleccionar</span>
+                  <span class="dropzone-sub">Los metadatos EXIF/XMP se eliminan localmente antes del análisis VLM</span>
+                  <input type="file" id="input-images" class="sr-only" accept="image/png,image/jpeg,image/webp" multiple />
+                </label>
+
+                <div class="thumb-grid" id="image-list"></div>
+              </div>
+
+              <div class="composer-footer">
+                <label class="repo-field">
+                  <span class="repo-label">Ruta en workspace</span>
+                  <input type="text" id="input-repo-path" value="." required />
+                </label>
+                <div class="composer-actions">
+                  <button type="button" class="btn btn-secondary" id="btn-clear-form">Limpiar</button>
+                  <button type="submit" class="btn btn-primary" id="btn-run-review">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                      <path d="M4.2 3l8.6 5-8.6 5V3Z" fill="currentColor" />
+                    </svg>
+                    <span>Ejecutar revisión</span>
+                  </button>
+                </div>
+              </div>
+              <p class="status-line" id="form-status" role="status"></p>
+            </form>
+          </section>
+
+          <!-- RIGHT: Live Pipeline & Visual Verdict -->
+          <section class="surface results-surface" aria-labelledby="progress-heading">
+            <div class="surface-head">
+              <div>
+                <h2 id="progress-heading">Flujo y resultados</h2>
+                <p class="section-sub" id="results-subtitle">Seguimiento en vivo vía SSE de los 7 pasos locales</p>
+              </div>
+              <div class="head-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json" disabled>JSON</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-export-md" disabled>Markdown</button>
+              </div>
+            </div>
+
+            <div id="verdict-banner" class="verdict-banner verdict-idle">
+              <div class="verdict-main">
+                <span class="verdict-icon" id="verdict-icon" aria-hidden="true"></span>
+                <div>
+                  <strong id="verdict-title">Listo para revisar</strong>
+                  <p id="verdict-desc">Selecciona un escenario o pega tus artefactos y pulsa Ejecutar revisión.</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm hidden" id="btn-jump-findings">Ver hallazgos</button>
+            </div>
+
+            <div class="metrics-row">
+              <div class="metric-tile">
+                <span class="metric-label">TTFT</span>
+                <strong class="metric-value" id="metric-ttft">—</strong>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-label">Latencia</span>
+                <strong class="metric-value" id="metric-latency">—</strong>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-label">Hallazgos</span>
+                <strong class="metric-value" id="metric-findings">0</strong>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-label">Auditoría</span>
+                <strong class="metric-value" id="metric-audit">—</strong>
+              </div>
+            </div>
+
+            <div id="severity-chart-panel" class="chart-panel hidden">
+              <div id="severity-donut" class="donut-slot"></div>
+              <div id="severity-legend" class="legend-list"></div>
+            </div>
+
+            <div id="abstention-banner" class="alert-warning hidden" role="alert"></div>
+
+            <div class="pipeline-wrap">
+              <div class="subhead-row">
+                <h3>Pipeline de análisis local</h3>
+                <span class="hint" id="pipeline-status-tag">En espera</span>
+              </div>
+              <ol class="stepper" id="sse-timeline"></ol>
+            </div>
+
+            <div id="diagram-panel" class="insight-panel hidden"></div>
+            <div id="vision-panel" class="insight-panel hidden"></div>
+
+            <div id="repro-strip" class="repro-strip hidden" aria-label="Metadatos de reproducibilidad"></div>
+
+            <div class="results-footer hidden" id="results-quick-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-create-summary-issue" disabled>
+                Crear issue resumen en issues/
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-go-audit">
+                Inspeccionar auditoría SHA-256
+              </button>
+            </div>
+          </section>
         </div>
-
-        <div class="metrics-bar">
-          <div class="metric-box">
-            <span class="metric-label">TTFT</span>
-            <strong class="metric-value" id="metric-ttft">—</strong>
-          </div>
-          <div class="metric-box">
-            <span class="metric-label">Latencia total</span>
-            <strong class="metric-value" id="metric-latency">—</strong>
-          </div>
-          <div class="metric-box">
-            <span class="metric-label">Hallazgos</span>
-            <strong class="metric-value" id="metric-findings">0</strong>
-          </div>
-          <div class="metric-box">
-            <span class="metric-label">Auditoría SHA-256</span>
-            <strong class="metric-value" id="metric-audit">—</strong>
-          </div>
-        </div>
-
-        <ol class="timeline" id="sse-timeline"></ol>
-
-        <div id="abstention-banner" class="alert-warning hidden" role="alert"></div>
-        <div id="diagram-panel" class="subpanel hidden"></div>
-        <div id="vision-panel" class="subpanel hidden"></div>
-      </section>
-    </div>
-
-    <section class="card" aria-labelledby="findings-heading">
-      <div class="card-header">
-        <h2 id="findings-heading">Hallazgos consolidados</h2>
-        <button type="button" class="btn btn-secondary" id="btn-create-summary-issue" disabled>
-          Crear issue resumen (report.create)
-        </button>
-      </div>
-      <div id="findings-container" class="stack">
-        <p class="hint">Ejecute una revisión para ver los hallazgos ordenados por severidad.</p>
       </div>
     </section>
 
-    <div class="grid-two">
-      <section class="card" aria-labelledby="mcp-heading">
-        <div class="card-header">
-          <h2 id="mcp-heading">Consola de herramientas MCP</h2>
-          <span class="hint">Política deny-by-default y PathGuard activos</span>
+    <!-- ==================== VIEW 2: HALLAZGOS ==================== -->
+    <section id="panel-findings" role="tabpanel" aria-labelledby="tab-findings" class="view-panel" hidden>
+      <div class="view-inner">
+        <div class="surface">
+          <div class="surface-head">
+            <div>
+              <h2>Hallazgos consolidados</h2>
+              <p class="section-sub">Ordenados por severidad, con citas RAG verificables, confianza y acciones rápidas MCP.</p>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-findings-summary-issue" disabled>Crear issue resumen</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-findings-export-md" disabled>Exportar Markdown</button>
+            </div>
+          </div>
+
+          <div class="severity-bar-wrap hidden" id="findings-bar-wrap">
+            <div class="severity-bar" id="findings-stacked-bar" aria-hidden="true"></div>
+            <div class="filter-bar">
+              <div class="chip-row" id="findings-severity-filters" role="group" aria-label="Filtrar por severidad"></div>
+              <div class="filter-right">
+                <select id="findings-source-filter" aria-label="Filtrar por origen">
+                  <option value="all">Todos los orígenes</option>
+                  <option value="diff">Diff / LLM</option>
+                  <option value="diagram">Diagrama Mermaid</option>
+                  <option value="screenshot">Captura VLM</option>
+                  <option value="tool">CVE / Herramienta</option>
+                </select>
+                <input type="search" id="findings-search" class="search-input" placeholder="Buscar archivo, título o regla…" aria-label="Buscar hallazgos" />
+              </div>
+            </div>
+          </div>
+
+          <div id="findings-abstention-banner" class="alert-warning hidden" role="alert"></div>
+
+          <div id="findings-container" class="findings-list">
+            <div class="empty-state">
+              <svg viewBox="0 0 48 48" width="44" height="44" fill="none" aria-hidden="true">
+                <rect x="8" y="10" width="32" height="28" rx="4" stroke="currentColor" stroke-width="2" />
+                <path d="M16 20h16M16 26h10M30 30l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <h3>Aún no hay hallazgos para mostrar</h3>
+              <p>Ejecuta una revisión en la pestaña <strong>Revisión</strong> para analizar diffs, diagramas, imágenes y dependencias CVE offline.</p>
+              <button type="button" class="btn btn-primary" id="btn-empty-go-review">Ir a Revisión</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HERRAMIENTAS MCP ==================== -->
+    <section id="panel-mcp" role="tabpanel" aria-labelledby="tab-mcp" class="view-panel" hidden>
+      <div class="view-inner">
+        <div class="mcp-header-row">
+          <div>
+            <h2>Explorador de herramientas MCP</h2>
+            <p class="section-sub">Ejecuta herramientas confinadas al workspace con política <strong>deny-by-default</strong>, <strong>PathGuard</strong> y auditoría SHA-256.</p>
+          </div>
+          <div class="sandbox-badges" id="mcp-sandbox-badges"></div>
         </div>
 
-        <div class="stack">
+        <div class="tool-catalog" id="mcp-tool-catalog" role="radiogroup" aria-label="Seleccionar herramienta MCP"></div>
+
+        <div id="suggested-tools-wrap" class="suggested-strip hidden">
+          <span class="suggested-label">Atajos del escenario activo:</span>
           <div id="suggested-tools" class="chip-row"></div>
+        </div>
 
-          <label class="field">
-            <span>Herramienta</span>
-            <select id="mcp-tool-select">
-              <option value="repo.list">repo.list</option>
-              <option value="repo.read">repo.read</option>
-              <option value="checks.run">checks.run</option>
-              <option value="cve.lookup">cve.lookup</option>
-              <option value="report.create">report.create</option>
-            </select>
-          </label>
+        <div class="mcp-split">
+          <!-- LEFT: Visual Guided Form Builder -->
+          <section class="surface" aria-labelledby="mcp-builder-heading">
+            <div class="surface-head">
+              <div>
+                <h3 id="mcp-builder-heading">Configurar ejecución</h3>
+                <p class="section-sub" id="mcp-active-tool-desc">Selecciona una herramienta arriba</p>
+              </div>
+              <div class="seg-group" role="group" aria-label="Modo de argumentos">
+                <button type="button" class="seg-btn is-active" id="btn-mcp-mode-form">Visual</button>
+                <button type="button" class="seg-btn" id="btn-mcp-mode-json">JSON</button>
+              </div>
+            </div>
 
-          <label class="field">
-            <span>Argumentos (JSON)</span>
-            <textarea id="mcp-args-input" rows="5">{ "path": ".", "limit": 20 }</textarea>
-          </label>
+            <div id="mcp-guided-form" class="guided-form"></div>
 
-          <div class="row-actions">
-            <button type="button" class="btn btn-primary" id="btn-mcp-run">Ejecutar herramienta</button>
+            <div id="mcp-json-wrap" class="hidden">
+              <label class="field">
+                <span>Herramienta</span>
+                <select id="mcp-tool-select">
+                  <option value="repo.list">repo.list</option>
+                  <option value="repo.read">repo.read</option>
+                  <option value="checks.run">checks.run</option>
+                  <option value="cve.lookup">cve.lookup</option>
+                  <option value="report.create">report.create</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Argumentos (JSON)</span>
+                <textarea id="mcp-args-input" class="code-input" rows="8" spellcheck="false">{ "path": ".", "limit": 40 }</textarea>
+              </label>
+            </div>
+
+            <div class="mcp-exec-bar">
+              <button type="button" class="btn btn-primary" id="btn-mcp-run">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                  <path d="M4.2 3l8.6 5-8.6 5V3Z" fill="currentColor" />
+                </svg>
+                <span>Ejecutar herramienta</span>
+              </button>
+              <span class="hint" id="mcp-exec-hint">Cada ejecución queda registrada en la cadena SHA-256.</span>
+            </div>
+          </section>
+
+          <!-- RIGHT: Rich Visual Result Viewer -->
+          <section class="surface" aria-labelledby="mcp-result-heading">
+            <div class="surface-head">
+              <div>
+                <h3 id="mcp-result-heading">Resultado</h3>
+                <p class="section-sub" id="mcp-result-subtitle">Vista estructurada e interactiva de la última ejecución</p>
+              </div>
+              <div class="seg-group" role="group" aria-label="Formato de salida">
+                <button type="button" class="seg-btn is-active" id="btn-mcp-out-visual">Visual</button>
+                <button type="button" class="seg-btn" id="btn-mcp-out-raw">Texto</button>
+              </div>
+            </div>
+
+            <div id="mcp-decision-banner" class="decision-banner hidden"></div>
+
+            <div id="mcp-visual-output" class="mcp-visual-well">
+              <div class="empty-state compact">
+                <svg viewBox="0 0 40 40" width="36" height="36" fill="none" aria-hidden="true">
+                  <rect x="6" y="8" width="28" height="24" rx="4" stroke="currentColor" stroke-width="1.8" />
+                  <path d="M13 17l4 4-4 4M20 25h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <p>Elige una herramienta y pulsa <strong>Ejecutar</strong> para explorar archivos, consultar CVEs, probar el allowlist o crear issues locales.</p>
+              </div>
+            </div>
+
+            <pre class="console-output hidden" id="mcp-output">Sin ejecuciones todavía.</pre>
+          </section>
+        </div>
+
+        <section class="surface" aria-labelledby="mcp-history-heading">
+          <div class="surface-head">
+            <div>
+              <h3 id="mcp-history-heading">Comandos permitidos (allowlist)</h3>
+              <p class="section-sub">Cualquier comando fuera de esta tabla es rechazado antes de ejecutarse.</p>
+            </div>
+            <span class="pill pill-emerald">default: deny</span>
+          </div>
+          <div class="allowlist-grid" id="mcp-allowlist-grid"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: AUDITORÍA ==================== -->
+    <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" class="view-panel" hidden>
+      <div class="view-inner">
+        <div class="audit-hero" id="audit-hero">
+          <div class="audit-hero-main">
+            <span class="audit-shield" id="audit-hero-icon" aria-hidden="true"></span>
+            <div>
+              <h2 id="audit-hero-title">Cadena de auditoría SHA-256</h2>
+              <p id="audit-hero-desc">Cada revisión y llamada MCP encadena su hash SHA-256 con el registro anterior desde GENESIS.</p>
+            </div>
+          </div>
+          <div class="head-actions">
+            <span class="pill pill-neutral" id="audit-chain-badge">Sin verificar</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-audit">Verificar ahora</button>
+          </div>
+        </div>
+
+        <section class="surface" aria-labelledby="chain-visual-heading">
+          <div class="surface-head">
+            <div>
+              <h3 id="chain-visual-heading">Visualización de eslabones (últimos 14 registros)</h3>
+              <p class="section-sub">Haz clic en cualquier bloque para inspeccionar su hash completo y argumentos redactados.</p>
+            </div>
+          </div>
+          <div class="chain-strip" id="audit-chain-strip" role="list" aria-label="Eslabones de auditoría"></div>
+        </section>
+
+        <section class="surface" aria-labelledby="audit-table-heading">
+          <div class="surface-head">
+            <h3 id="audit-table-heading">Registro completo</h3>
+            <div class="filter-right">
+              <div class="chip-row" id="audit-filters" role="group" aria-label="Filtrar eventos">
+                <button type="button" class="filter-chip is-active" data-audit-filter="all">Todos</button>
+                <button type="button" class="filter-chip" data-audit-filter="allow">Permitidos</button>
+                <button type="button" class="filter-chip" data-audit-filter="deny">Bloqueados</button>
+                <button type="button" class="filter-chip" data-audit-filter="mcp">Solo MCP</button>
+              </div>
+              <input type="search" id="audit-search" class="search-input" placeholder="Filtrar herramienta o caso…" aria-label="Buscar en auditoría" />
+            </div>
           </div>
 
-          <pre class="console-output" id="mcp-output">Sin ejecuciones todavía.</pre>
-        </div>
-      </section>
-
-      <section class="card" aria-labelledby="audit-heading">
-        <div class="card-header">
-          <h2 id="audit-heading">Cadena de auditoría SHA-256</h2>
-          <div class="row-actions">
-            <span class="badge badge-neutral" id="audit-chain-badge">Sin verificar</span>
-            <button type="button" class="btn btn-secondary" id="btn-refresh-audit">Actualizar</button>
+          <div tabindex="0" role="region" aria-labelledby="audit-table-heading" class="table-wrapper">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Herramienta</th>
+                  <th>Caso</th>
+                  <th>Decisión</th>
+                  <th>Resultado</th>
+                  <th>Hora</th>
+                  <th>Hash SHA-256</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+    <!-- ==================== VIEW 5: EVIDENCIA ==================== -->
+    <section id="panel-evidence" role="tabpanel" aria-labelledby="tab-evidence" class="view-panel" hidden>
+      <div class="view-inner">
+        <div class="evidence-hero">
+          <div class="audit-hero-main">
+            <span class="evidence-hero-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+                <path d="M4 19h16M7 15v-4M12 15V6M17 15V9" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </span>
+            <div>
+              <h2>Evidencia medida en DGX Spark (2026-12-15)</h2>
+              <p>Resultados reales y reproducibles extraídos de <code>docs/12-informe-final-y-guion-demo.md</code>. Esta vista documenta la corrida en GPU real independientemente del modo offline <code>--mock</code>.</p>
+            </div>
+          </div>
+          <div class="head-actions">
+            <span class="pill pill-emerald">6/6 pilares</span>
+            <span class="pill pill-accent">Arranque 5.09 s</span>
           </div>
         </div>
 
-        <div class="table-wrap">
-          <table class="audit-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Herramienta</th>
-                <th>Decisión</th>
-                <th>Resultado</th>
-                <th>Hash</th>
-              </tr>
-            </thead>
-            <tbody id="audit-tbody"></tbody>
-          </table>
+        <section class="surface" aria-labelledby="pillars-heading">
+          <div class="surface-head">
+            <div>
+              <h3 id="pillars-heading">Cobertura de los 6 pilares obligatorios</h3>
+              <p class="section-sub">Integración local verificada con suites TypeScript, Python y corrida E2E en vivo.</p>
+            </div>
+          </div>
+          <div class="pillars-grid" id="evidence-pillars-grid"></div>
+        </section>
+
+        <div class="evidence-split">
+          <section class="surface" aria-labelledby="d40-heading">
+            <div class="surface-head">
+              <div>
+                <h3 id="d40-heading">Comparativa Base vs LoRA (Decisión D-40)</h3>
+                <p class="section-sub">Set dorado: 10 PRs, 21 defectos, 3 PRs hold-out puros (<code>PR-005, PR-007, PR-009</code>)</p>
+              </div>
+              <span class="pill pill-warn">No se despliega LoRA</span>
+            </div>
+            <div id="d40-chart-wrap" class="chart-svg-wrap"></div>
+            <div class="d40-callout">
+              <strong>Decisión honesta basada en evidencia (D-40):</strong>
+              <span>El adaptador Qwen3-4B LoRA redujo falsos positivos (<code>FP/PR 0.10</code> vs <code>1.00</code>) y latencia p95 (<code>9.15 s</code> vs <code>19.9 s</code>), pero cayó en silencio (<code>All Recall 0.24</code> vs <code>0.67</code> y <code>Hold-out citas 0.17</code> vs <code>0.50</code>). Por regla del proyecto se mantiene <strong>Qwen3-4B base + router 9B</strong>.</span>
+            </div>
+          </section>
+
+          <section class="surface" aria-labelledby="adv-heading">
+            <div class="surface-head">
+              <div>
+                <h3 id="adv-heading">Suite adversarial integrada</h3>
+                <p class="section-sub">Ejecutable en &lt; 1 s con <code>pnpm security:adversarial</code></p>
+              </div>
+              <span class="pill pill-emerald">45/45 PASS</span>
+            </div>
+            <div class="adv-rings" id="evidence-adv-rings"></div>
+            <div class="adv-meta-strip">
+              <span class="badge badge-allow">FileAuditLog SHA-256: 45/45 válidas</span>
+              <span class="badge badge-allow">Detección de alteración: tamper=true</span>
+              <span class="badge badge-allow">0 secretos en log</span>
+            </div>
+          </section>
         </div>
-      </section>
-    </div>
+
+        <section class="surface" aria-labelledby="topology-heading">
+          <div class="surface-head">
+            <div>
+              <h3 id="topology-heading">Arquitectura de despliegue en DGX Spark</h3>
+              <p class="section-sub">6 servicios exclusivamente en <code>127.0.0.1</code> (0 en <code>0.0.0.0</code>, 0 conexiones salientes en <code>ss -tupn</code>).</p>
+            </div>
+            <span class="pill pill-neutral">Túnel SSH endurecido</span>
+          </div>
+          <div id="spark-topology-wrap" class="graph-stage"></div>
+        </section>
+
+        <section class="surface" aria-labelledby="rnf-heading">
+          <div class="surface-head">
+            <div>
+              <h3 id="rnf-heading">Matriz de cumplimiento RNF-001 a RNF-013</h3>
+              <p class="section-sub">Trazabilidad completa de requisitos no funcionales con medición verificada.</p>
+            </div>
+            <div class="chip-row" id="rnf-filter-chips" role="group" aria-label="Filtrar requisitos">
+              <button type="button" class="filter-chip is-active" data-rnf-filter="all">Todos (13)</button>
+              <button type="button" class="filter-chip" data-rnf-filter="cumple">Cumple (12)</button>
+              <button type="button" class="filter-chip" data-rnf-filter="brecha">Brecha doc. (1)</button>
+            </div>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="rnf-heading" class="table-wrapper">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Requisito y umbral</th>
+                  <th>Medición verificada</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="rnf-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
   </main>
+
+  <!-- Native modal for image lightbox -->
+  <dialog id="lightbox-dialog" class="modal-dialog lightbox-dialog" aria-labelledby="lightbox-title">
+    <div class="modal-head">
+      <h3 id="lightbox-title">Vista ampliada</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-close-lightbox">Cerrar</button>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightbox-img" alt="Vista previa de imagen adjunta" />
+    </div>
+  </dialog>
+
+  <!-- Native modal for audit entry inspection -->
+  <dialog id="audit-dialog" class="modal-dialog" aria-labelledby="audit-dialog-title">
+    <div class="modal-head">
+      <h3 id="audit-dialog-title">Detalle del registro</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-close-audit-dialog">Cerrar</button>
+    </div>
+    <div class="modal-body" id="audit-dialog-body"></div>
+  </dialog>
+
+  <!-- Native modal for workspace directory picker -->
+  <dialog id="workspace-dialog" class="modal-dialog" aria-labelledby="workspace-dialog-title">
+    <div class="modal-head">
+      <h3 id="workspace-dialog-title">Explorar carpetas del workspace</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-close-workspace-dialog">Cerrar</button>
+    </div>
+    <div class="modal-body">
+      <div class="picker-bar">
+        <span class="picker-path" id="picker-current-path">/</span>
+        <div class="head-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-picker-up" disabled>↑ Subir</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-picker-select">Usar esta carpeta</button>
+        </div>
+      </div>
+      <div id="picker-git-status" class="hint"></div>
+      <ul class="picker-list" id="picker-dir-list"></ul>
+      <div id="picker-patch-wrap" class="hidden">
+        <span class="quick-chips-label">Archivos .diff / .patch / .mmd en esta carpeta</span>
+        <div class="chip-row" id="picker-patch-list"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native modal for local git diff -->
+  <dialog id="git-dialog" class="modal-dialog" aria-labelledby="git-dialog-title">
+    <div class="modal-head">
+      <h3 id="git-dialog-title">Generar diff desde Git local</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-close-git-dialog">Cerrar</button>
+    </div>
+    <div class="modal-body">
+      <div id="git-info-banner" class="kv-grid"></div>
+      <div class="seg-group" role="group" aria-label="Modo de git diff">
+        <button type="button" class="seg-btn is-active" data-git-mode="working">Cambios sin commit</button>
+        <button type="button" class="seg-btn" data-git-mode="staged">Staged</button>
+        <button type="button" class="seg-btn" data-git-mode="compare">Comparar refs</button>
+      </div>
+      <div id="git-compare-fields" class="kv-grid hidden">
+        <label class="field">
+          <span>Ref base</span>
+          <input type="text" id="git-base-ref" value="HEAD~1" list="git-refs-datalist" />
+        </label>
+        <label class="field">
+          <span>Ref destino</span>
+          <input type="text" id="git-head-ref" value="HEAD" list="git-refs-datalist" />
+        </label>
+        <datalist id="git-refs-datalist"></datalist>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn btn-primary" id="btn-run-git-diff">Cargar diff en el editor</button>
+        <span class="hint" id="git-dialog-status"></span>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native modal for opt-in GitHub PR import & repo shallow clone -->
+  <dialog id="github-dialog" class="modal-dialog" aria-labelledby="github-dialog-title">
+    <div class="modal-head">
+      <h3 id="github-dialog-title">Importar desde GitHub (PR / Repo)</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-close-github-dialog">Cerrar</button>
+    </div>
+    <div class="modal-body">
+      <div id="github-mode-banner" class="decision-banner is-allow"></div>
+
+      <div class="seg-group" role="group" aria-label="Acción de GitHub">
+        <button type="button" class="seg-btn is-active" id="btn-gh-tab-pr">Importar diff de PR</button>
+        <button type="button" class="seg-btn" id="btn-gh-tab-clone">Clonar repo público</button>
+      </div>
+
+      <div id="gh-panel-pr" class="guided-form">
+        <label class="field">
+          <span>URL del Pull Request (https://github.com/owner/repo/pull/N)</span>
+          <input type="text" id="input-gh-pr-url" placeholder="https://github.com/NRC25783-G4-ArrowMaze/arrowmaze-backend/pull/22" />
+        </label>
+        <div class="head-actions">
+          <button type="button" class="btn btn-primary" id="btn-gh-fetch-pr">Importar diff del PR</button>
+          <span class="hint" id="gh-pr-status"></span>
+        </div>
+        <div id="gh-offline-helper" class="insight-panel hidden"></div>
+      </div>
+
+      <div id="gh-panel-clone" class="guided-form hidden">
+        <label class="field">
+          <span>URL o owner/repo público</span>
+          <input type="text" id="input-gh-repo-url" placeholder="https://github.com/owner/repo" />
+        </label>
+        <p class="hint">Se clona de forma superficial (<code>--depth 1</code>, sin hooks ni submódulos) dentro de <code>repos/owner--repo</code> y queda seleccionado como workspace activo.</p>
+        <div class="head-actions">
+          <button type="button" class="btn btn-primary" id="btn-gh-clone-repo">Clonar en repos/</button>
+          <span class="hint" id="gh-clone-status"></span>
+        </div>
+        <div id="gh-clone-offline-helper" class="insight-panel hidden"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
   <script src="/app.js" defer></script>
 </body>

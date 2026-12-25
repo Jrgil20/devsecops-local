@@ -58,6 +58,12 @@ describe("DevSecOps Local WebServer E2E (--mock)", () => {
     expect(htmlRes.status).toBe(200);
     expect(htmlRes.headers.get("content-security-policy")).toContain("default-src 'self'");
     expect(htmlRes.headers.get("x-content-type-options")).toBe("nosniff");
+    const htmlText = await htmlRes.text();
+    expect(htmlText).not.toMatch(/\sstyle\s*=/i);
+
+    const faviconRes = await fetch(`${running.url}/favicon.svg`);
+    expect(faviconRes.status).toBe(200);
+    expect(faviconRes.headers.get("content-type")).toContain("image/svg+xml");
 
     const jsRes = await fetch(`${running.url}/app.js`);
     expect(jsRes.status).toBe(200);
@@ -68,6 +74,29 @@ describe("DevSecOps Local WebServer E2E (--mock)", () => {
       .filter((line) => !line.trim().startsWith("*") && !line.trim().startsWith("//"))
       .join("\n");
     expect(codeLines).not.toMatch(/\binnerHTML\b|\bouterHTML\b|\binsertAdjacentHTML\b|document\.write|\beval\s*\(/);
+  });
+
+  it("returns MCP metadata with tools, allowlist commands, sandbox config, and offline CVE snapshot summary", async () => {
+    const res = await fetch(`${running.url}/api/mcp/meta`);
+    expect(res.status).toBe(200);
+    const meta = (await res.json()) as {
+      sandbox: { network: string; readOnly: boolean; user: string };
+      tools: { name: string; access: string }[];
+      allowedCommands: { name: string; bin: string }[];
+      cveSnapshot: { advisoryCount: number; packages: { name: string }[] };
+    };
+    expect(meta.sandbox.network).toBe("none");
+    expect(meta.sandbox.readOnly).toBe(true);
+    expect(meta.tools.map((t) => t.name)).toEqual([
+      "repo.list",
+      "repo.read",
+      "checks.run",
+      "cve.lookup",
+      "report.create",
+    ]);
+    expect(meta.allowedCommands.length).toBeGreaterThanOrEqual(4);
+    expect(meta.cveSnapshot.advisoryCount).toBeGreaterThan(0);
+    expect(meta.cveSnapshot.packages.some((p) => p.name === "lodash")).toBe(true);
   });
 
   it("returns health, presets, and idempotent corpus reindex", async () => {
@@ -153,8 +182,82 @@ describe("DevSecOps Local WebServer E2E (--mock)", () => {
       }),
     });
     expect(escapeRes.status).toBe(400);
-    const escapeJson = (await escapeRes.json()) as { error: string };
+    const escapeJson = (await escapeRes.json()) as {
+      error: string;
+      errorCode: string;
+      title: string;
+      hint: string;
+    };
     expect(escapeJson.error).toBe("invalid_path");
+    expect(escapeJson.errorCode).toBe("DSO-PATH-002");
+    expect(escapeJson.title.length).toBeGreaterThan(0);
+    expect(escapeJson.hint.length).toBeGreaterThan(0);
+  });
+
+  it("returns custom DSO error codes and keeps architecture null for screenshot-only cases", async () => {
+    const validPng = createDeterministicPng16x16().toString("base64");
+
+    // 1. Empty case -> DSO-CASE-001
+    const emptyRes = await fetch(`${running.url}/api/cases`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ repositoryPath: "." }),
+    });
+    expect(emptyRes.status).toBe(400);
+    const emptyJson = (await emptyRes.json()) as {
+      error: string;
+      errorCode: string;
+      title: string;
+      hint: string;
+    };
+    expect(emptyJson.error).toBe("empty_case");
+    expect(emptyJson.errorCode).toBe("DSO-CASE-001");
+    expect(emptyJson.hint.length).toBeGreaterThan(0);
+
+    // 2. Unknown API route -> DSO-HTTP-002
+    const notFoundRes = await fetch(`${running.url}/api/does-not-exist`);
+    expect(notFoundRes.status).toBe(404);
+    const notFoundJson = (await notFoundRes.json()) as { errorCode: string };
+    expect(notFoundJson.errorCode).toBe("DSO-HTTP-002");
+
+    // 3. Screenshot-only case -> diagram is null and VLM returns screenshot analysis (no layers!)
+    const createShot = await fetch(`${running.url}/api/cases`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id: "e2e-screenshot-only",
+        repositoryPath: ".",
+        images: [
+          {
+            kind: "screenshot",
+            mimeType: "image/png",
+            base64: validPng,
+          },
+        ],
+      }),
+    });
+    expect(createShot.status).toBe(201);
+
+    const reviewShot = await fetch(`${running.url}/api/cases/e2e-screenshot-only/review`, {
+      method: "POST",
+    });
+    expect(reviewShot.status).toBe(200);
+    const shotReport = (await reviewShot.json()) as {
+      diagram: unknown;
+      vision: {
+        kind: string;
+        text: string;
+        components: string[];
+        relations: string[];
+      }[];
+    };
+    expect(shotReport.diagram).toBeNull();
+    expect(shotReport.vision.length).toBe(1);
+    expect(shotReport.vision[0]?.kind).toBe("screenshot");
+    expect(shotReport.vision[0]?.components).toEqual([]);
+    expect(shotReport.vision[0]?.relations).toEqual([]);
+    expect(shotReport.vision[0]?.text).toContain("captura de error");
+    expect(shotReport.vision[0]?.text).not.toContain("Clean Architecture");
   });
 
   it("serves the ESCENARIO REAL Arrow Maze preset with a real PR diff and Clean Architecture diagram", async () => {
@@ -207,6 +310,7 @@ describe("DevSecOps Local WebServer E2E (--mock)", () => {
         nodeCount: number;
         edgeCount: number;
         violations: unknown[];
+        graph?: { nodes: unknown[]; edges: unknown[]; subgraphs: unknown[] };
       } | null;
       vision: { error: string | null }[];
     };
@@ -217,6 +321,8 @@ describe("DevSecOps Local WebServer E2E (--mock)", () => {
     expect(report.diagram?.nodeCount).toBe(21);
     expect(report.diagram?.edgeCount).toBe(29);
     expect(report.diagram?.violations.length).toBe(0);
+    expect(report.diagram?.graph?.nodes.length).toBe(21);
+    expect(report.diagram?.graph?.edges.length).toBe(29);
     expect(report.vision.length).toBe(1);
     expect(report.vision[0]?.error).toBeNull();
   });

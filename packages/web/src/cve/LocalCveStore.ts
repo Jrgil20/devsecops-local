@@ -21,15 +21,28 @@ interface SemverTuple {
   readonly patch: number;
 }
 
+export interface CveSnapshotMetadata {
+  readonly generatedAt: string | null;
+  readonly advisoryCount: number;
+  readonly packages: readonly {
+    readonly name: string;
+    readonly sampleVersion: string;
+    readonly severity: string;
+    readonly affected: string;
+  }[];
+}
+
 /**
  * Offline CVE advisory store implementing `ICveDatabase` from `@devsecops/mcp`.
  * Loads advisories from a versioned JSON snapshot without touching the network.
  */
 export class LocalCveStore implements ICveDatabase {
   readonly #advisories: readonly CveAdvisory[];
+  readonly #generatedAt: string | null;
 
-  constructor(advisories: readonly CveAdvisory[]) {
+  constructor(advisories: readonly CveAdvisory[], generatedAt: string | null = null) {
     this.#advisories = advisories.map((item) => ({ ...item }));
+    this.#generatedAt = generatedAt;
   }
 
   static async fromFile(filePath: string): Promise<LocalCveStore> {
@@ -45,7 +58,9 @@ export class LocalCveStore implements ICveDatabase {
     if (typeof data === "object" && data !== null && "advisories" in data) {
       const snapshot = data as SnapshotFile;
       if (Array.isArray(snapshot.advisories)) {
-        return new LocalCveStore(parseAdvisories(snapshot.advisories));
+        const generatedAt =
+          typeof snapshot.generatedAt === "string" ? snapshot.generatedAt : null;
+        return new LocalCveStore(parseAdvisories(snapshot.advisories), generatedAt);
       }
     }
     throw new Error("Invalid CVE snapshot format: expected an advisories array");
@@ -53,6 +68,36 @@ export class LocalCveStore implements ICveDatabase {
 
   get size(): number {
     return this.#advisories.length;
+  }
+
+  getMetadata(): CveSnapshotMetadata {
+    const seen = new Set<string>();
+    const packages: {
+      name: string;
+      sampleVersion: string;
+      severity: string;
+      affected: string;
+    }[] = [];
+
+    for (const advisory of this.#advisories) {
+      const key = advisory.package.toLowerCase();
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      packages.push({
+        name: advisory.package,
+        sampleVersion: deriveSampleVersion(advisory.affected),
+        severity: advisory.severity,
+        affected: advisory.affected,
+      });
+    }
+
+    return {
+      generatedAt: this.#generatedAt,
+      advisoryCount: this.#advisories.length,
+      packages,
+    };
   }
 
   lookup(query: CveQuery): readonly CveAdvisory[] {
@@ -69,6 +114,23 @@ export class LocalCveStore implements ICveDatabase {
         matchesAffectedRange(targetVersion, advisory.affected),
     );
   }
+}
+
+function deriveSampleVersion(affected: string): string {
+  const match = /<\s*(\d+)\.(\d+)\.(\d+)/.exec(affected);
+  if (match === null) {
+    return "1.0.0";
+  }
+  const major = Number.parseInt(match[1] ?? "1", 10);
+  const minor = Number.parseInt(match[2] ?? "0", 10);
+  const patch = Number.parseInt(match[3] ?? "0", 10);
+  if (patch > 0) {
+    return `${major}.${minor}.${patch - 1}`;
+  }
+  if (minor > 0) {
+    return `${major}.${minor - 1}.0`;
+  }
+  return major > 0 ? `${major - 1}.0.0` : "0.0.0";
 }
 
 function parseAdvisories(items: readonly unknown[]): CveAdvisory[] {

@@ -45,6 +45,9 @@ export type {
   ConsolidatedFindingSource,
   ConsolidatedReport,
   DiagramSummary,
+  McpCommandMeta,
+  McpMetadata,
+  McpToolMeta,
   PresetScenario,
   PresetSuggestedTool,
   ReviewProgressEvent,
@@ -53,3 +56,36 @@ export type {
   ToolTraceEntry,
   VisionSummary,
 } from "./types.js";
+
+export {
+  cloneGithubRepo,
+  fetchGithubPrDiff,
+  parseGithubPrUrl,
+  parseGithubRepoUrl,
+} from "./source/GithubSourceHelper.js";
+export type {
+  ClonedGithubRepo,
+  FetchedGithubPrDiff,
+  GithubSourceError,
+  ParsedGithubPrUrl,
+  ParsedGithubRepoUrl,
+} from "./source/GithubSourceHelper.js";
+
+export { buildDsoError } from "./errors.js";
+export type { DsoErrorPayload } from "./errors.js";
+
+export {
+  computeLocalGitDiff,
+  getWorkspaceGitInfo,
+  isValidGitRef,
+  listWorkspaceDirectories,
+} from "./source/LocalRepoService.js";
+export type {
+  LocalGitDiffMode,
+  LocalGitDiffRequest,
+  LocalGitDiffResult,
+  LocalRepoError,
+  WorkspaceDirEntry,
+  WorkspaceDirListing,
+  WorkspaceGitInfo,
+} from "./source/LocalRepoService.js";

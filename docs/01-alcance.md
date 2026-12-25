@@ -2,7 +2,7 @@
 
 ## Incluido (IN)
 
-- Ingreso de un caso desde la web UI: ruta de repositorio local, patch o par de refs, y hasta 4 imágenes.
+- Ingreso de un caso desde la web UI: selector visual de carpetas locales, `git diff` local (working/staged/refs), subida de `.diff`/`.patch`/`.mmd` y hasta 4 imágenes; importación opcional de PR/repo público de GitHub únicamente bajo el flag explícito `--allow-github`.
 - Revisión del diff con hallazgos por archivo y línea, severidad, explicación y sugerencia accionable.
 - Verificación de reglas de arquitectura contra ADRs y reglas de capas.
 - Ejecución de linters y pruebas permitidas dentro de un sandbox y anexo de resultados al reporte.
@@ -22,7 +22,7 @@
 
 | Capacidad | Motivo |
 |---|---|
-| Integración con GitHub o GitLab (API, App, webhooks) | El caso de uso exige operación offline y el MVP trabaja con repositorios y diffs locales; evita credenciales y dependencia de red. |
+| Dependencia de GitHub o GitLab (API con tokens, App, webhooks) | DevSecOps Local **no necesita** red externa ni credenciales y es más seguro offline por defecto. Solo existe importación **opcional** (`--allow-github`) de PRs/repos públicos sin tokens ni webhooks, para que usarlo no sea una limitación. |
 | Auto-fix y auto-commit | Requiere garantías de corrección y permisos de escritura que exceden el MVP; el asistente propone, no aplica cambios. |
 | Autenticación multiusuario y RBAC | El demo corre con un operador único; el acceso se restringe a loopback y túnel SSH, sin RBAC ni sesiones. |
 | Despliegue productivo, alta disponibilidad y SLA | Es un integrador académico verificable en vivo, no un servicio en producción. |

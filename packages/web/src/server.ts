@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import type { ReviewImage } from "@devsecops/core";
 
+import { buildDsoError } from "./errors.js";
 import { exportReportJson, exportReportMarkdown } from "./minimizer/OutputMinimizer.js";
 import type { ReviewWorkspaceService } from "./service/ReviewWorkspaceService.js";
 import type { ReviewProgressEvent } from "./types.js";
@@ -54,8 +55,10 @@ export function createWebServer(options: WebServerOptions): Server {
     void handleRequest(req, res, service, publicDir).catch((error: unknown) => {
       if (!res.headersSent) {
         const message =
-          error instanceof Error ? error.message : "Error interno del servidor";
-        sendJson(res, 500, { error: "internal_error", message });
+          error instanceof Error
+            ? error.message
+            : "Ocurrió un fallo inesperado procesando la solicitud local.";
+        sendDsoError(res, 500, "internal_error", message);
       } else if (!res.writableEnded) {
         res.end();
       }
@@ -117,6 +120,16 @@ function sendJson(res: ServerResponse, status: number, payload: unknown): void {
   res.end(JSON.stringify(payload));
 }
 
+function sendDsoError(
+  res: ServerResponse,
+  status: number,
+  slug: string,
+  message: string,
+  hintOverride?: string,
+): void {
+  sendJson(res, status, buildDsoError(slug, message, hintOverride));
+}
+
 function sendText(
   res: ServerResponse,
   status: number,
@@ -139,7 +152,12 @@ async function serveStatic(
     const content = await readFile(join(publicDir, fileName), "utf8");
     sendText(res, 200, contentType, content);
   } catch {
-    sendJson(res, 404, { error: "not_found", message: `Recurso no encontrado: ${fileName}` });
+    sendDsoError(
+      res,
+      404,
+      "static_asset_not_found",
+      `Recurso estático no encontrado: ${fileName}`,
+    );
   }
 }
 
@@ -212,6 +230,16 @@ async function handleRequest(
     await serveStatic(res, publicDir, "styles.css", "text/css; charset=utf-8");
     return;
   }
+  if (method === "GET" && pathname === "/favicon.svg") {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+      '<rect width="32" height="32" rx="8" fill="#0d1520"/>' +
+      '<path d="M16 5l9 4v6.5c0 5.6-3.8 10.7-9 12.2-5.2-1.5-9-6.6-9-12.2V9l9-4z" fill="none" stroke="#3fb950" stroke-width="2.2" stroke-linejoin="round"/>' +
+      '<path d="M12.2 16.3l2.6 2.6 5.2-5.4" fill="none" stroke="#38a8ff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      "</svg>";
+    sendText(res, 200, "image/svg+xml; charset=utf-8", svg);
+    return;
+  }
 
   // Health
   if (method === "GET" && pathname === "/api/health") {
@@ -219,7 +247,8 @@ async function handleRequest(
     const audit = await service.getAudit();
     sendJson(res, 200, {
       status: "ok",
-      network: "disabled",
+      network: service.allowGithub ? "github-opt-in" : "disabled",
+      allowGithub: service.allowGithub,
       mode: service.isMock ? "mock" : "live",
       corpus: service.corpusStats,
       auditChainValid: audit.chainValid,
@@ -228,10 +257,111 @@ async function handleRequest(
     return;
   }
 
+  // Workspace directory browser (100% local, confined by PathGuard)
+  if (method === "GET" && pathname === "/api/workspace/dirs") {
+    const requestedPath = parsedUrl.searchParams.get("path") ?? ".";
+    const listing = await service.listWorkspaceDirs(requestedPath);
+    if (!listing.ok) {
+      sendDsoError(res, 400, listing.error.code, listing.error.message);
+      return;
+    }
+    sendJson(res, 200, listing.value);
+    return;
+  }
+
+  // Local git metadata (branch, dirty flags, recent refs)
+  if (method === "GET" && pathname === "/api/workspace/git-info") {
+    const requestedPath = parsedUrl.searchParams.get("path") ?? ".";
+    const info = await service.getGitInfo(requestedPath);
+    if (!info.ok) {
+      sendDsoError(res, 400, info.error.code, info.error.message);
+      return;
+    }
+    sendJson(res, 200, info.value);
+    return;
+  }
+
+  // Local git diff (working tree, staged, or compare refs)
+  if (method === "POST" && pathname === "/api/workspace/git-diff") {
+    const body = await parseBodyOrRespond(req, res);
+    if (body === null) {
+      return;
+    }
+    const pathValue = typeof body["path"] === "string" ? body["path"] : ".";
+    const rawMode = body["mode"];
+    const mode = rawMode === "staged" || rawMode === "compare" ? rawMode : "working";
+    const baseRef = typeof body["baseRef"] === "string" ? body["baseRef"] : undefined;
+    const headRef = typeof body["headRef"] === "string" ? body["headRef"] : undefined;
+
+    const result = await service.runLocalGitDiff({
+      path: pathValue,
+      mode,
+      ...(baseRef !== undefined ? { baseRef } : {}),
+      ...(headRef !== undefined ? { headRef } : {}),
+    });
+    if (!result.ok) {
+      sendDsoError(res, 400, result.error.code, result.error.message);
+      return;
+    }
+    sendJson(res, 200, result.value);
+    return;
+  }
+
+  // Opt-in GitHub PR diff import (requires --allow-github)
+  if (method === "POST" && pathname === "/api/github/pr-diff") {
+    const body = await parseBodyOrRespond(req, res);
+    if (body === null) {
+      return;
+    }
+    const url = typeof body["url"] === "string" ? body["url"] : "";
+    const result = await service.importGithubPrDiff(url);
+    if (!result.ok) {
+      const status =
+        result.error.code === "github_disabled" || result.error.code === "host_not_allowed"
+          ? 403
+          : result.error.code === "timeout"
+            ? 504
+            : 400;
+      sendDsoError(res, status, result.error.code, result.error.message);
+      return;
+    }
+    sendJson(res, 200, result.value);
+    return;
+  }
+
+  // Opt-in GitHub public repo shallow clone into <workspace>/repos/ (requires --allow-github)
+  if (method === "POST" && pathname === "/api/github/clone") {
+    const body = await parseBodyOrRespond(req, res);
+    if (body === null) {
+      return;
+    }
+    const url = typeof body["url"] === "string" ? body["url"] : "";
+    const result = await service.cloneGithubRepository(url);
+    if (!result.ok) {
+      const status =
+        result.error.code === "github_disabled" ||
+        result.error.code === "host_not_allowed" ||
+        result.error.code === "path_escape"
+          ? 403
+          : 400;
+      sendDsoError(res, status, result.error.code, result.error.message);
+      return;
+    }
+    sendJson(res, 200, result.value);
+    return;
+  }
+
   // Presets
   if (method === "GET" && pathname === "/api/presets") {
     const presets = await service.getPresets();
     sendJson(res, 200, { presets });
+    return;
+  }
+
+  // MCP metadata (tools, allowlist commands, sandbox config, offline CVE snapshot summary)
+  if (method === "GET" && pathname === "/api/mcp/meta") {
+    const meta = await service.getMcpMetadata();
+    sendJson(res, 200, meta);
     return;
   }
 
@@ -258,10 +388,12 @@ async function handleRequest(
     const images = parseImagesField(body["images"]);
 
     if (images === null) {
-      sendJson(res, 400, {
-        error: "invalid_image",
-        message: "El campo images debe ser un arreglo de objetos { kind, mimeType, base64 }.",
-      });
+      sendDsoError(
+        res,
+        400,
+        "invalid_image",
+        "El campo images debe ser un arreglo de objetos { kind, mimeType, base64 }.",
+      );
       return;
     }
 
@@ -274,10 +406,14 @@ async function handleRequest(
     });
 
     if (!created.ok) {
-      sendJson(res, 400, {
-        error: created.error.code,
-        message: created.error.message,
-      });
+      const isEscape =
+        created.error.code === "invalid_path" && /workspace/i.test(created.error.message);
+      if (isEscape) {
+        const escapeMeta = buildDsoError("path_escape", created.error.message);
+        sendJson(res, 400, { ...escapeMeta, error: "invalid_path" });
+      } else {
+        sendDsoError(res, 400, created.error.code, created.error.message);
+      }
       return;
     }
 
@@ -297,7 +433,7 @@ async function handleRequest(
     const result = await service.runReview(caseId);
     if (!result.ok) {
       const status = result.error.code === "not_found" ? 404 : 400;
-      sendJson(res, status, { error: result.error.code, message: result.error.message });
+      sendDsoError(res, status, result.error.code, result.error.message);
       return;
     }
     sendJson(res, 200, result.value);
@@ -309,7 +445,7 @@ async function handleRequest(
   if (method === "GET" && streamMatch !== null) {
     const caseId = decodeURIComponent(streamMatch[1] ?? "");
     if (service.getCase(caseId) === undefined) {
-      sendJson(res, 404, { error: "not_found", message: `Caso no encontrado: ${caseId}` });
+      sendDsoError(res, 404, "not_found", `Caso no encontrado: ${caseId}`);
       return;
     }
 
@@ -332,7 +468,7 @@ async function handleRequest(
     if (result.ok) {
       writeSse("report", result.value);
     } else {
-      writeSse("error", result.error);
+      writeSse("error", buildDsoError(result.error.code, result.error.message));
     }
     res.end();
     return;
@@ -344,10 +480,12 @@ async function handleRequest(
     const caseId = decodeURIComponent(exportJsonMatch[1] ?? "");
     const report = service.getReport(caseId);
     if (report === undefined) {
-      sendJson(res, 404, {
-        error: "not_found",
-        message: `No existe reporte generado para el caso: ${caseId}`,
-      });
+      sendDsoError(
+        res,
+        404,
+        "report_not_found",
+        `No existe reporte generado para el caso: ${caseId}`,
+      );
       return;
     }
     applySecurityHeaders(res);
@@ -367,10 +505,12 @@ async function handleRequest(
     const caseId = decodeURIComponent(exportMdMatch[1] ?? "");
     const report = service.getReport(caseId);
     if (report === undefined) {
-      sendJson(res, 404, {
-        error: "not_found",
-        message: `No existe reporte generado para el caso: ${caseId}`,
-      });
+      sendDsoError(
+        res,
+        404,
+        "report_not_found",
+        `No existe reporte generado para el caso: ${caseId}`,
+      );
       return;
     }
     applySecurityHeaders(res);
@@ -396,10 +536,7 @@ async function handleRequest(
     const caseId = typeof body["caseId"] === "string" ? body["caseId"] : "interactive";
 
     if (typeof tool !== "string" || tool.trim().length === 0) {
-      sendJson(res, 400, {
-        error: "invalid_request",
-        message: "El campo tool es obligatorio.",
-      });
+      sendDsoError(res, 400, "mcp_missing_tool", "El campo tool es obligatorio.");
       return;
     }
 
@@ -407,10 +544,7 @@ async function handleRequest(
       args !== undefined &&
       (typeof args !== "object" || args === null || Array.isArray(args))
     ) {
-      sendJson(res, 400, {
-        error: "invalid_request",
-        message: "El campo args debe ser un objeto JSON.",
-      });
+      sendDsoError(res, 400, "mcp_invalid_args", "El campo args debe ser un objeto JSON.");
       return;
     }
 
@@ -430,10 +564,12 @@ async function handleRequest(
     return;
   }
 
-  sendJson(res, 404, {
-    error: "not_found",
-    message: `Ruta no encontrada: ${method} ${pathname}`,
-  });
+  sendDsoError(
+    res,
+    404,
+    "api_route_not_found",
+    `Ruta no encontrada: ${method} ${pathname}`,
+  );
 }
 
 async function parseBodyOrRespond(
@@ -444,11 +580,11 @@ async function parseBodyOrRespond(
     return await readJsonBody(req);
   } catch (error) {
     if (error instanceof PayloadTooLargeError) {
-      sendJson(res, 413, { error: "payload_too_large", message: error.message });
+      sendDsoError(res, 413, "payload_too_large", error.message);
       return null;
     }
     if (error instanceof InvalidJsonError) {
-      sendJson(res, 400, { error: "invalid_json", message: error.message });
+      sendDsoError(res, 400, "invalid_json", error.message);
       return null;
     }
     throw error;

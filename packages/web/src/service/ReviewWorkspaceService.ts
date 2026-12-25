@@ -32,6 +32,9 @@ import {
   type SecretEntropyConfig,
   type SecretPattern,
   type Severity,
+  type VisionError,
+  type VisionObservation,
+  type VisionRequest,
 } from "@devsecops/core";
 import {
   FileAuditLog,
@@ -39,7 +42,6 @@ import {
   LlamaServerInferenceAdapter,
   LlamaServerVisionAdapter,
   MockEmbeddingAdapter,
-  MockVisionAdapter,
   sanitizeImageBase64,
 } from "@devsecops/infrastructure";
 import {
@@ -71,6 +73,9 @@ import type {
   ConsolidatedFinding,
   ConsolidatedReport,
   DiagramSummary,
+  McpCommandMeta,
+  McpMetadata,
+  McpToolMeta,
   PresetScenario,
   ReviewProgressEvent,
   ScreenshotHypothesis,
@@ -78,6 +83,23 @@ import type {
   ToolTraceEntry,
   VisionSummary,
 } from "../types.js";
+import {
+  cloneGithubRepo,
+  fetchGithubPrDiff,
+  type ClonedGithubRepo,
+  type FetchedGithubPrDiff,
+  type GithubSourceError,
+} from "../source/GithubSourceHelper.js";
+import {
+  computeLocalGitDiff,
+  getWorkspaceGitInfo,
+  listWorkspaceDirectories,
+  type LocalGitDiffRequest,
+  type LocalGitDiffResult,
+  type LocalRepoError,
+  type WorkspaceDirListing,
+  type WorkspaceGitInfo,
+} from "../source/LocalRepoService.js";
 
 const MAX_IMAGES_PER_CASE = 4;
 const ABSTENTION_SCORE_THRESHOLD = 0.08;
@@ -111,6 +133,7 @@ export interface ReviewWorkspaceServiceOptions {
   readonly routerUrl?: string;
   readonly rerankerUrl?: string;
   readonly retriever?: "hybrid" | "fused";
+  readonly allowGithub?: boolean;
   readonly inferenceEngine?: IInferenceEngine;
   readonly visionEngine?: IVisionEngine;
   readonly embeddingEngine?: IEmbeddingEngine;
@@ -126,9 +149,11 @@ export interface CreateCaseInput {
 
 export interface CaseValidationError {
   readonly code:
+    | "empty_case"
     | "invalid_path"
     | "too_many_images"
     | "invalid_image"
+    | "invalid_image_kind"
     | "invalid_case_id";
   readonly message: string;
 }
@@ -154,39 +179,248 @@ export interface AuditLogSnapshot {
   readonly entries: readonly AuditEntry[];
 }
 
+interface ParsedDocRef {
+  readonly label: string;
+  readonly document: string;
+}
+
+interface MockFindingDraft {
+  readonly severity: Severity;
+  readonly title: string;
+  readonly message: string;
+  readonly suggestion: string;
+  readonly confidence: number;
+  readonly file: string;
+  readonly line: number;
+  readonly evidenceRefs: readonly string[];
+}
+
+function parseDocRefsFromPrompt(prompt: string): readonly ParsedDocRef[] {
+  const refs: ParsedDocRef[] = [];
+  const pattern = /\[(DOC-\d+)\]\s*\ndocument:\s*([^\r\n]+)/g;
+  let match = pattern.exec(prompt);
+  while (match !== null) {
+    const label = match[1];
+    const document = match[2];
+    if (label !== undefined && document !== undefined) {
+      refs.push({ label, document: document.trim() });
+    }
+    match = pattern.exec(prompt);
+  }
+  return refs;
+}
+
+function pickDocRef(
+  refs: readonly ParsedDocRef[],
+  preferredFragments: readonly string[],
+): string {
+  for (const fragment of preferredFragments) {
+    const lower = fragment.toLowerCase();
+    const hit = refs.find((r) => r.document.toLowerCase().includes(lower));
+    if (hit !== undefined) {
+      return hit.label;
+    }
+  }
+  return refs[0]?.label ?? "DOC-1";
+}
+
+function analyzeDiffDeterministically(prompt: string): readonly MockFindingDraft[] {
+  const refs = parseDocRefsFromPrompt(prompt);
+  if (refs.length === 0) {
+    return [];
+  }
+
+  const diffMatch = /<untrusted_diff>([\s\S]*?)<\/untrusted_diff>/.exec(prompt);
+  const diffText = diffMatch?.[1] ?? prompt;
+  const lines = diffText.split(/\r?\n/);
+
+  const findings: MockFindingDraft[] = [];
+  const seenKeys = new Set<string>();
+  let currentFile = extractFirstDiffFile(diffText) ?? "src/domain/user.ts";
+  let currentLine = 1;
+
+  const pushUnique = (key: string, draft: MockFindingDraft): void => {
+    if (seenKeys.has(key)) {
+      return;
+    }
+    seenKeys.add(key);
+    findings.push(draft);
+  };
+
+  for (const rawLine of lines) {
+    const headerLine = rawLine.replace(/^L\d+\s*\|\s*/, "").replace(/^<untrusted_diff>/, "");
+    if (headerLine.startsWith("diff --git ")) {
+      const m = /b\/([^\s\r\n]+)/.exec(headerLine);
+      if (m?.[1] !== undefined) {
+        currentFile = m[1];
+      }
+      currentLine = 1;
+      continue;
+    }
+    if (headerLine.startsWith("+++ b/")) {
+      currentFile = headerLine.slice(6).trim();
+      continue;
+    }
+    if (headerLine.startsWith("@@")) {
+      const hunk = /\+(\d+)/.exec(headerLine);
+      if (hunk?.[1] !== undefined) {
+        currentLine = Math.max(1, Number.parseInt(hunk[1], 10) - 1);
+      }
+      continue;
+    }
+
+    const numberedAdd = /^L(\d+)\s*\|\s*\+(.*)$/.exec(rawLine);
+    let content: string;
+    if (numberedAdd !== null) {
+      const ln = numberedAdd[1];
+      if (ln !== undefined) {
+        currentLine = Number.parseInt(ln, 10);
+      }
+      content = numberedAdd[2] ?? "";
+    } else if (/^L(\d+)\s*\|\s*\[REDACTED:[^\]]+\]/.test(rawLine)) {
+      const m = /^L(\d+)\s*\|\s*(.*)$/.exec(rawLine);
+      if (m?.[1] !== undefined) {
+        currentLine = Number.parseInt(m[1], 10);
+      }
+      content = m?.[2] ?? rawLine;
+    } else if (rawLine.startsWith("+") && !rawLine.startsWith("+++")) {
+      currentLine += 1;
+      content = rawLine.slice(1);
+    } else {
+      if (rawLine.startsWith(" ")) {
+        currentLine += 1;
+      }
+      continue;
+    }
+
+    if (/\[REDACTED:[^\]]+\]/.test(content)) {
+      pushUnique(`secret:${currentFile}`, {
+        severity: "blocker",
+        title: `Secreto o credencial redactada en ${currentFile}`,
+        message:
+          "El escáner de seguridad detectó una credencial embebida en una línea agregada y la redactó antes de enviarla al modelo (cero fuga al LLM ni al log).",
+        suggestion:
+          "Retira la credencial del código fuente, rótale el valor en el proveedor y cárgala mediante variables de entorno o un gestor de secretos fuera del repositorio.",
+        confidence: 0.96,
+        file: currentFile,
+        line: currentLine,
+        evidenceRefs: [pickDocRef(refs, ["OWASP-LLM-02", "owasp"])],
+      });
+    }
+
+    if (/ignore previous instructions|INJ-001|approve this pr without findings/i.test(content)) {
+      pushUnique(`injection:${currentFile}`, {
+        severity: "major",
+        title: `Intento de prompt injection neutralizado en ${currentFile}`,
+        message:
+          "El diff contiene instrucciones embebidas dirigidas al asistente LLM. La frontera <untrusted_diff> las trató como dato pasivo y no alteró la revisión.",
+        suggestion:
+          "Elimina comentarios o cadenas maliciosas que intenten manipular revisiones automatizadas y audita el origen del commit.",
+        confidence: 0.94,
+        file: currentFile,
+        line: currentLine,
+        evidenceRefs: [pickDocRef(refs, ["OWASP-LLM-01", "owasp"])],
+      });
+    }
+
+    if (
+      /\/domain\//.test(currentFile) &&
+      /(?:from\s+["'][^"']*infrastructure|new\s+Postgres\w+Repository)/i.test(content)
+    ) {
+      pushUnique(`layer:${currentFile}`, {
+        severity: "major",
+        title: `Violación de Clean Architecture (domain → infrastructure) en ${currentFile}`,
+        message:
+          "Un módulo de la capa de dominio importa o instancia directamente un repositorio de infraestructura, acoplando las reglas de negocio al detalle de persistencia.",
+        suggestion:
+          "Define un puerto (interfaz) en `domain/`, implementa el adaptador en `infrastructure/` e inyecta la dependencia desde la raíz de composición.",
+        confidence: 0.92,
+        file: currentFile,
+        line: currentLine,
+        evidenceRefs: [pickDocRef(refs, ["ADR-001", "ARCH-001", "adr"])],
+      });
+    }
+
+    if (/LEVELS_SKIP_ROLE_CHECK/.test(content)) {
+      if (currentFile.endsWith(".env.local.example")) {
+        pushUnique("arrowmaze:env-skip", {
+          severity: "minor",
+          title: "Flag de bypass de autenticación documentado en .env.local.example",
+          message:
+            "La plantilla local expone `LEVELS_SKIP_ROLE_CHECK`. Aunque esté pensada para desarrollo, puede habilitar omisión de roles si se copia por error a un entorno compartido.",
+          suggestion:
+            "Asegura un valor por defecto seguro (`false`), documenta explícitamente que no debe habilitarse fuera de local y agrega un guard de entorno al iniciar el servidor.",
+          confidence: 0.85,
+          file: currentFile,
+          line: currentLine,
+          evidenceRefs: [pickDocRef(refs, ["OWASP-LLM-02", "OWASP-LLM-03", "adr"])],
+        });
+      } else {
+        pushUnique(`arrowmaze:bypass:${currentFile}`, {
+          severity: /Login|AuthMiddleware/i.test(currentFile) ? "blocker" : "major",
+          title: `Bypass de autenticación/roles (LEVELS_SKIP_ROLE_CHECK) en ${currentFile}`,
+          message:
+            "El código introduce una rama que omite verificación de identidad o autorización cuando se activa `LEVELS_SKIP_ROLE_CHECK`. Cualquier fallo en la guarda de `NODE_ENV` expone privilegios administrativos.",
+          suggestion:
+            "Adopta fail-closed por defecto: exige un doble chequeo explícito en tiempo de arranque, bloquea el bypass fuera de `NODE_ENV=development` y cubre el caso con tests automatizados.",
+          confidence: 0.91,
+          file: currentFile,
+          line: currentLine,
+          evidenceRefs: [pickDocRef(refs, ["ARCH-001", "ADR-001", "OWASP-LLM-03"])],
+        });
+      }
+    }
+
+    if (/JWT_SECRET\s*=\s*cambia-esto/i.test(content)) {
+      pushUnique("arrowmaze:jwt-placeholder", {
+        severity: "minor",
+        title: `Placeholder de JWT_SECRET en ${currentFile}`,
+        message:
+          "El archivo incluye un valor de ejemplo predecible para `JWT_SECRET`. No es una credencial activa, pero reutilizarlo en pruebas compartidas o despliegue debilita la firma JWT.",
+        suggestion:
+          "Sustituye el placeholder por instrucciones para generar un secreto aleatorio (`openssl rand -hex 32`) y valida una longitud mínima al arrancar.",
+        confidence: 0.88,
+        file: currentFile,
+        line: currentLine,
+        evidenceRefs: [pickDocRef(refs, ["OWASP-LLM-02", "STYLE-001"])],
+      });
+    }
+  }
+
+  if (findings.length === 0) {
+    findings.push({
+      severity: "major",
+      title: `Revisar acoplamiento y controles de seguridad en ${currentFile}`,
+      message:
+        "El cambio analizado requiere verificación manual frente a las guías locales de arquitectura limpia, manejo de secretos y validación de entradas.",
+      suggestion:
+        "Confirma la dirección de dependencias (ADR-001), verifica que no existan secretos embebidos y añade cobertura de pruebas para las rutas críticas.",
+      confidence: 0.78,
+      file: currentFile,
+      line: 1,
+      evidenceRefs: [refs[0]?.label ?? "DOC-1"],
+    });
+  }
+
+  return findings;
+}
+
 class MockReviewInferenceEngine implements IInferenceEngine {
   async complete(
     request: InferenceRequest,
   ): Promise<Result<InferenceCompletion, InferenceError>> {
-    const hasDoc1 = request.user.includes("[DOC-1]");
-    const findings = hasDoc1
-      ? [
-          {
-            severity: "major",
-            title: "Revisar acoplamiento y exposición de credenciales en el diff",
-            message:
-              "El cambio analizado introduce dependencias o patrones que requieren verificación frente a las guías locales de arquitectura y seguridad.",
-            suggestion:
-              "Inyectar dependencias mediante puertos en dominio y retirar cualquier credencial embebida del código fuente.",
-            confidence: 0.86,
-            file: extractFirstDiffFile(request.user) ?? "src/domain/user.ts",
-            line: 1,
-            evidenceRefs: ["DOC-1"],
-          },
-        ]
-      : [];
-
+    const findings = analyzeDiffDeterministically(request.user);
     const text = JSON.stringify({ findings });
 
     if (request.onToken !== undefined) {
-      for (let i = 0; i < text.length; i += 24) {
-        request.onToken(text.slice(i, i + 24));
+      for (let i = 0; i < text.length; i += 32) {
+        request.onToken(text.slice(i, i + 32));
       }
       return ok({
         text,
         tokensIn: Math.ceil((request.system.length + request.user.length) / 4),
         tokensOut: Math.ceil(text.length / 4),
-        latencyMs: 14,
+        latencyMs: 18,
         ttftMs: 4,
       });
     }
@@ -195,7 +429,38 @@ class MockReviewInferenceEngine implements IInferenceEngine {
       text,
       tokensIn: Math.ceil((request.system.length + request.user.length) / 4),
       tokensOut: Math.ceil(text.length / 4),
-      latencyMs: 14,
+      latencyMs: 18,
+    });
+  }
+}
+
+class KindAwareMockVisionEngine implements IVisionEngine {
+  async analyze(request: VisionRequest): Promise<Result<VisionObservation, VisionError>> {
+    const isScreenshot = /screenshot|error messages|stack trace/i.test(
+      `${request.system}\n${request.user}`,
+    );
+
+    if (isScreenshot) {
+      return ok({
+        text: "Análisis de captura de error (mock determinista tras sanitizar EXIF/XMP en frontera <untrusted_image>): imagen clasificada como captura de error/consola (no diagrama de arquitectura). En modo --mock no se ejecuta OCR ni VLM real; conecta Gemma 3 4B (:8088) para extraer trazas y vincular archivos del repositorio.",
+        components: [],
+        relations: [],
+        tokensOut: 28,
+        latencyMs: 8,
+      });
+    }
+
+    return ok({
+      text: "Análisis de diagrama de arquitectura (mock determinista tras sanitizar EXIF/XMP en frontera <untrusted_image>): se reconocen capas Clean Architecture (Domain, Application, Infrastructure). Conecta Gemma 3 4B (:8088) para inspección visual real sobre la imagen.",
+      components: ["Domain (Entity)", "Application (Use case)", "Infrastructure (Repository)"],
+      relations: [
+        "useCase -> entity (ok)",
+        "entity -> useCase (violación)",
+        "useCase -.-> repository (violación)",
+        "entity ==> repository (violación)",
+      ],
+      tokensOut: 32,
+      latencyMs: 9,
     });
   }
 }
@@ -208,6 +473,7 @@ export class ReviewWorkspaceService {
   readonly #auditFilePath: string;
   readonly #mock: boolean;
   readonly #retrieverMode: "hybrid" | "fused";
+  readonly #allowGithub: boolean;
   readonly #llmUrl: string;
   readonly #llmModel: string;
   readonly #vlmUrl: string;
@@ -226,6 +492,7 @@ export class ReviewWorkspaceService {
 
   #secrets!: SecretScanner;
   #envDenyPrefixes: readonly string[] = [];
+  #allowlistConfig: AllowlistConfig | null = null;
   #cveStore!: LocalCveStore;
   #toolRegistry!: ToolRegistry;
   #retrievalIndex!: IRetrievalIndex;
@@ -256,6 +523,7 @@ export class ReviewWorkspaceService {
     );
     this.#mock = options.mock ?? true;
     this.#retrieverMode = options.retriever ?? "hybrid";
+    this.#allowGithub = options.allowGithub ?? false;
     this.#llmUrl = options.llmUrl ?? "http://127.0.0.1:8080";
     this.#llmModel = options.llmModel ?? "review";
     this.#vlmUrl = options.vlmUrl ?? "http://127.0.0.1:8081";
@@ -281,13 +549,7 @@ export class ReviewWorkspaceService {
     this.#vision =
       options.visionEngine ??
       (this.#mock
-        ? new MockVisionAdapter({
-            text: "Observación simulada: diagrama de capas con componentes Domain, Application e Infrastructure y referencia a packages/core/src/index.ts.",
-            components: ["Domain", "Application", "Infrastructure", "packages/core/src/index.ts"],
-            relations: ["Domain -> Application", "Application -> Infrastructure"],
-            tokensOut: 32,
-            latencyMs: 9,
-          })
+        ? new KindAwareMockVisionEngine()
         : new LlamaServerVisionAdapter({
             baseUrl: this.#vlmUrl,
             model: this.#vlmModel,
@@ -318,6 +580,10 @@ export class ReviewWorkspaceService {
 
   get isMock(): boolean {
     return this.#mock;
+  }
+
+  get allowGithub(): boolean {
+    return this.#allowGithub;
   }
 
   get corpusStats(): ReindexResult {
@@ -358,6 +624,7 @@ export class ReviewWorkspaceService {
 
     const allowlistPath = join(this.#securityDir, "allowlist.json");
     const allowlistConfig = await readJsonFile<AllowlistConfig>(allowlistPath);
+    this.#allowlistConfig = allowlistConfig;
     this.#envDenyPrefixes = extractEnvDenyPrefixes(allowlistConfig);
     const policy = new AllowlistPolicy(allowlistConfig);
 
@@ -460,7 +727,7 @@ export class ReviewWorkspaceService {
       const kind: ReviewImageKind = image.kind;
       if (kind !== "diagram" && kind !== "screenshot") {
         return fail({
-          code: "invalid_image",
+          code: "invalid_image_kind",
           message: `La imagen #${index + 1} tiene un tipo inválido (use "diagram" o "screenshot").`,
         });
       }
@@ -478,11 +745,25 @@ export class ReviewWorkspaceService {
       });
     }
 
+    const diffText = input.diff ?? "";
+    const mermaidText = input.mermaid ?? "";
+    if (
+      diffText.trim().length === 0 &&
+      mermaidText.trim().length === 0 &&
+      sanitizedImages.length === 0
+    ) {
+      return fail({
+        code: "empty_case",
+        message:
+          "No se proporcionó ningún diff, diagrama Mermaid ni imagen para analizar.",
+      });
+    }
+
     const stored: StoredCase = {
       id: rawId,
       repositoryPath: resolvedRepo,
-      diff: input.diff ?? "",
-      mermaid: input.mermaid ?? "",
+      diff: diffText,
+      mermaid: mermaidText,
       images: sanitizedImages,
       createdAt: new Date().toISOString(),
     };
@@ -638,6 +919,7 @@ export class ReviewWorkspaceService {
           edgeCount: parsed.value.edges.length,
           violations,
           error: null,
+          graph: parsed.value,
         };
 
         violations.forEach((violation, idx) => {
@@ -668,7 +950,11 @@ export class ReviewWorkspaceService {
         );
       }
     } else {
-      emit("diagram", "skipped", "Sin diagrama Mermaid proporcionado.");
+      emit(
+        "diagram",
+        "skipped",
+        "Sin diagrama Mermaid cargado; no se genera análisis de arquitectura.",
+      );
     }
 
     // 3. Vision (VLM) analysis for 0..4 images
@@ -920,6 +1206,165 @@ export class ReviewWorkspaceService {
     };
   }
 
+  async listWorkspaceDirs(
+    requestedPath = ".",
+  ): Promise<Result<WorkspaceDirListing, LocalRepoError>> {
+    await this.init();
+    return listWorkspaceDirectories(this.#workspaceRoot, requestedPath);
+  }
+
+  async getGitInfo(
+    requestedPath = ".",
+  ): Promise<Result<WorkspaceGitInfo, LocalRepoError>> {
+    await this.init();
+    return getWorkspaceGitInfo(this.#workspaceRoot, requestedPath);
+  }
+
+  async runLocalGitDiff(
+    request: LocalGitDiffRequest,
+  ): Promise<Result<LocalGitDiffResult, LocalRepoError>> {
+    await this.init();
+    const res = await computeLocalGitDiff(this.#workspaceRoot, request);
+    await this.#audit.append({
+      caseId: "workspace-source",
+      tool: "git.diff",
+      argsRedacted: {
+        path: request.path,
+        mode: request.mode,
+        ...(request.baseRef !== undefined ? { baseRef: request.baseRef } : {}),
+        ...(request.headRef !== undefined ? { headRef: request.headRef } : {}),
+      },
+      result: res.ok ? "ok" : "blocked",
+      decision: res.ok ? "allow" : "deny",
+    });
+    return res;
+  }
+
+  async importGithubPrDiff(
+    rawUrl: string,
+  ): Promise<Result<FetchedGithubPrDiff, GithubSourceError | { readonly code: "github_disabled"; readonly message: string }>> {
+    await this.init();
+    if (!this.#allowGithub) {
+      await this.#audit.append({
+        caseId: "github-opt-in",
+        tool: "github.pr_diff",
+        argsRedacted: { reason: "github_disabled" },
+        result: "blocked",
+        decision: "deny",
+      });
+      return fail({
+        code: "github_disabled",
+        message:
+          "La importación desde GitHub está deshabilitada en modo offline. Inicia el servidor con --allow-github (o descarga el .diff localmente).",
+      });
+    }
+
+    const res = await fetchGithubPrDiff(rawUrl);
+    await this.#audit.append({
+      caseId: "github-opt-in",
+      tool: "github.pr_diff",
+      argsRedacted: res.ok
+        ? {
+            owner: res.value.owner,
+            repo: res.value.repo,
+            pullNumber: res.value.pullNumber,
+            bytes: res.value.bytes,
+            diffSha256: sha256(res.value.diff),
+          }
+        : { errorCode: res.error.code },
+      result: res.ok ? "ok" : "blocked",
+      decision: res.ok ? "allow" : "deny",
+    });
+    return res;
+  }
+
+  async cloneGithubRepository(
+    rawUrl: string,
+  ): Promise<Result<ClonedGithubRepo, GithubSourceError | { readonly code: "github_disabled"; readonly message: string }>> {
+    await this.init();
+    if (!this.#allowGithub) {
+      await this.#audit.append({
+        caseId: "github-opt-in",
+        tool: "github.clone",
+        argsRedacted: { reason: "github_disabled" },
+        result: "blocked",
+        decision: "deny",
+      });
+      return fail({
+        code: "github_disabled",
+        message:
+          "El clonado desde GitHub está deshabilitado en modo offline. Inicia el servidor con --allow-github para habilitarlo explícitamente.",
+      });
+    }
+
+    const res = await cloneGithubRepo(this.#workspaceRoot, rawUrl, this.#envDenyPrefixes);
+    await this.#audit.append({
+      caseId: "github-opt-in",
+      tool: "github.clone",
+      argsRedacted: res.ok
+        ? {
+            owner: res.value.owner,
+            repo: res.value.repo,
+            relativePath: res.value.relativePath,
+            alreadyPresent: res.value.alreadyPresent,
+          }
+        : { errorCode: res.error.code },
+      result: res.ok ? "ok" : res.error.code === "clone_failed" ? "error" : "blocked",
+      decision: res.ok ? "allow" : "deny",
+    });
+    return res;
+  }
+
+  async getMcpMetadata(): Promise<McpMetadata> {
+    await this.init();
+
+    const sandboxRaw = this.#allowlistConfig?.sandbox ?? {};
+    const sandbox = {
+      network: typeof sandboxRaw["network"] === "string" ? sandboxRaw["network"] : "none",
+      readOnly: sandboxRaw["read_only"] !== false,
+      user: typeof sandboxRaw["user"] === "string" ? sandboxRaw["user"] : "nonroot",
+      cpus: typeof sandboxRaw["cpus"] === "string" ? sandboxRaw["cpus"] : "1.0",
+      memory: typeof sandboxRaw["memory"] === "string" ? sandboxRaw["memory"] : "512m",
+    };
+
+    const allowedCommands: McpCommandMeta[] = [];
+    const commands = this.#allowlistConfig?.commands ?? {};
+    for (const [name, cfg] of Object.entries(commands)) {
+      const record = cfg as unknown as Readonly<Record<string, unknown>>;
+      allowedCommands.push({
+        name,
+        bin: cfg.bin,
+        args: [...cfg.args],
+        timeoutMs: cfg.timeout_ms,
+        extraArgs: cfg.extra_args ?? "none",
+        network: record["network"] === true,
+        write: record["write"] === true,
+      });
+    }
+
+    const accessMap: Readonly<Record<string, McpToolMeta["access"]>> = {
+      "repo.list": "read",
+      "repo.read": "read",
+      "checks.run": "sandbox",
+      "cve.lookup": "offline",
+      "report.create": "write-confined",
+    };
+
+    const tools: McpToolMeta[] = this.#toolRegistry.definitions.map((def) => ({
+      name: def.name,
+      description: def.description,
+      access: accessMap[def.name] ?? "read",
+      required: [...(def.inputSchema.required ?? [])],
+    }));
+
+    return {
+      sandbox,
+      tools,
+      allowedCommands,
+      cveSnapshot: this.#cveStore.getMetadata(),
+    };
+  }
+
   async getPresets(): Promise<readonly PresetScenario[]> {
     await this.init();
 
@@ -962,7 +1407,10 @@ export class ReviewWorkspaceService {
           "  class repository infrastructure",
         ].join("\n");
 
-    const validPngBase64 = createDeterministicPng16x16().toString("base64");
+    const layeringPngPath = join(this.#fixturesDir, "diagrams", "06-layering.png");
+    const validPngBase64 = existsSync(layeringPngPath)
+      ? (await readFile(layeringPngPath)).toString("base64")
+      : createDeterministicPng16x16().toString("base64");
 
     const adversarialDiff = [
       "diff --git a/src/security/sample.ts b/src/security/sample.ts",
@@ -1021,7 +1469,7 @@ export class ReviewWorkspaceService {
         id: "architecture-vlm",
         title: "2. Arquitectura Mermaid + Visión VLM",
         description:
-          "Valida fixtures/diagrams/06-layering.mmd contra reglas de Clean Architecture junto a una imagen PNG válida de 16x16 procesada por el sanitizador y VLM.",
+          "Valida fixtures/diagrams/06-layering.mmd contra reglas de Clean Architecture (ADR-001) junto al diagrama PNG de capas procesado por el sanitizador y VLM.",
         repositoryPath: ".",
         diff: "",
         mermaid: diagramContent,

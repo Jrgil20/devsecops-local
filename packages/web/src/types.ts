@@ -2,6 +2,7 @@ import type {
   Evidence,
   FindingSource,
   LayerViolation,
+  MermaidDiagram,
   ReviewImage,
   Severity,
 } from "@devsecops/core";
@@ -35,6 +36,46 @@ export interface DiagramSummary {
   readonly edgeCount: number;
   readonly violations: readonly LayerViolation[];
   readonly error: string | null;
+  readonly graph?: MermaidDiagram;
+}
+
+export interface McpCommandMeta {
+  readonly name: string;
+  readonly bin: string;
+  readonly args: readonly string[];
+  readonly timeoutMs: number;
+  readonly extraArgs: string;
+  readonly network: boolean;
+  readonly write: boolean;
+}
+
+export interface McpToolMeta {
+  readonly name: string;
+  readonly description: string;
+  readonly access: "read" | "sandbox" | "offline" | "write-confined";
+  readonly required: readonly string[];
+}
+
+export interface McpMetadata {
+  readonly sandbox: {
+    readonly network: string;
+    readonly readOnly: boolean;
+    readonly user: string;
+    readonly cpus: string;
+    readonly memory: string;
+  };
+  readonly tools: readonly McpToolMeta[];
+  readonly allowedCommands: readonly McpCommandMeta[];
+  readonly cveSnapshot: {
+    readonly generatedAt: string | null;
+    readonly advisoryCount: number;
+    readonly packages: readonly {
+      readonly name: string;
+      readonly sampleVersion: string;
+      readonly severity: string;
+      readonly affected: string;
+    }[];
+  };
 }
 
 export interface ScreenshotHypothesis {

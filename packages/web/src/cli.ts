@@ -14,6 +14,7 @@ interface CliOptions {
   readonly routerUrl: string;
   readonly rerankerUrl: string;
   readonly retriever: "hybrid" | "fused";
+  readonly allowGithub: boolean;
   readonly auditFilePath?: string;
 }
 
@@ -28,6 +29,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
   let routerUrl = "";
   let rerankerUrl = "http://127.0.0.1:8083";
   let retriever: "hybrid" | "fused" = "hybrid";
+  let allowGithub = process.env["DEVSECOPS_ALLOW_GITHUB"] === "1";
   let auditFilePath: string | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -47,6 +49,9 @@ function parseArgs(argv: readonly string[]): CliOptions {
     switch (arg) {
       case "--mock":
         mock = true;
+        break;
+      case "--allow-github":
+        allowGithub = true;
         break;
       case "--host":
         host = next();
@@ -104,6 +109,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
     routerUrl: routerUrl.length > 0 ? routerUrl : llmUrl,
     rerankerUrl,
     retriever,
+    allowGithub,
     ...(auditFilePath !== undefined ? { auditFilePath } : {}),
   };
 }
@@ -119,6 +125,7 @@ async function main(): Promise<void> {
     routerUrl: options.routerUrl,
     rerankerUrl: options.rerankerUrl,
     retriever: options.retriever,
+    allowGithub: options.allowGithub,
     ...(options.auditFilePath !== undefined
       ? { auditFilePath: options.auditFilePath }
       : {}),
@@ -131,7 +138,7 @@ async function main(): Promise<void> {
   });
 
   process.stdout.write(
-    `DevSecOps Local escuchando en ${running.url} (modo=${options.mock ? "mock" : "live"}, retriever=${options.retriever}, red=deshabilitada)\n`,
+    `DevSecOps Local escuchando en ${running.url} (modo=${options.mock ? "mock" : "live"}, retriever=${options.retriever}, red=${options.allowGithub ? "github-opt-in" : "deshabilitada"})\n`,
   );
 
   const shutdown = (): void => {

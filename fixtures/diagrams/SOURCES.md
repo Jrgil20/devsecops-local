@@ -24,3 +24,6 @@ documented `class` and `classDef` syntax from
 `https://mermaid.js.org/syntax/flowchart.html#classes` and the `subgraph` syntax
 above. It exists to exercise class storage, ignored directives (`classDef`,
 `style`, `linkStyle`, `click`), comments, and the layering validator.
+
+`06-layering.png` is a crisp local diagram render (Pillow / DejaVu Sans) of
+`06-layering.mmd` used as the Preset 2 VLM preview image in the Web UI.
