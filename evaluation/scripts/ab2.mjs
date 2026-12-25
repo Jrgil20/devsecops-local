@@ -1,8 +1,9 @@
 // Ablation 2: corpus hygiene, structured manifest, parallel RRF(A+rerank, B).
 import { readFile, readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "/home/ucab-spark1/devsecops-local";
+const ROOT = resolve(process.env.DEVSECOPS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), "../.."));
 const { SecretScanner } = await import(`${ROOT}/packages/core/dist/index.js`);
 const { parseExpected } = await import(`${ROOT}/packages/evaluation/dist/index.js`);
 const { LlamaServerEmbeddingAdapter } = await import(

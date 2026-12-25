@@ -52,6 +52,10 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 ./scripts/install-desktop-shortcut.sh
 ```
 
+### Opción sin Spark (Google Colab T4)
+
+Cuando no tienes acceso al DGX Spark, usa [`notebooks/colab-workflow.ipynb`](./notebooks/colab-workflow.ipynb) ([guía](./notebooks/README.md)) para entrenar LoRA (`1.5b-lora`) o QLoRA 4-bit (`4b-qlora`), exportar a GGUF `Q4_K_M` y correr la evaluación ligera (`hybrid`) persistiendo artefactos en Google Drive o Hugging Face Hub.
+
 ## Relacionado
 
 - PoC planificado: [`hardwareguard-ai`](https://github.com/Jrgil20/hardwareguard-ai) — HardwareGuard AI (solo documentación hasta que el núcleo esté encaminado).

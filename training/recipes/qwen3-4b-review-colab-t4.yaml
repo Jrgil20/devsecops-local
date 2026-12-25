@@ -1,0 +1,44 @@
+# QLoRA recipe: Qwen3-4B-Instruct for Google Colab T4 (15 GB VRAM) / laptop-class GPUs.
+# Mirrors qwen3-4b-review.yaml hyperparameters while fitting inside 15 GB VRAM
+# via 4-bit NF4 base weights, FP16 compute (Turing sm_75 has no native BF16), and gradient checkpointing.
+model_id: "Qwen/Qwen3-4B-Instruct"
+architecture_family: "qwen3"
+description: "Local review assistant (Colab T4 QLoRA profile): JSON findings over untrusted repository context."
+
+# LoRA adapter
+r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+bias: "none"
+target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+
+# Quantization & precision (T4-safe)
+load_in_4bit: true
+bnb_4bit_quant_type: "nf4"
+bnb_4bit_use_double_quant: true
+torch_dtype: "float16"
+
+# Training schedule (6144 covers train-v3.jsonl max 5778 tokens; use 8192 on L4/A100/Spark)
+num_train_epochs: 3
+learning_rate: 1.0e-4
+batch_size: 1
+grad_accum_steps: 8
+warmup_ratio: 0.1
+weight_decay: 0.01
+lr_scheduler: "cosine"
+gradient_checkpointing: true
+max_seq_len: 6144
+max_time_minutes: 60
+eval_dataset: "training/datasets/holdout-v3.jsonl"
+output_dir: "training/output/devsecops-review-4b-colab"
+
+# Prompt formatting and packaging
+response_template: "<|im_start|>assistant\n"
+recommended_quant: "Q4_K_M"

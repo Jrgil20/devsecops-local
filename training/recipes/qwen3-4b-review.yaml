@@ -1,7 +1,8 @@
 # LoRA recipe: Qwen3-4B-Instruct for local PR/architecture review.
 # Pillar 05 (LoRA). Keys follow the Edge Clean Copilot recipe schema.
-# The Spark keeps the base checkpoint at ~/models/qwen3-4b-instruct (no HF weights in the shared cache).
-model_id: "/home/ucab-spark1/models/qwen3-4b-instruct"
+# Portable default uses the Hugging Face repo ID.
+# On DGX Spark (no HF weights in the shared cache), override with: --model-id ~/models/qwen3-4b-instruct
+model_id: "Qwen/Qwen3-4B-Instruct"
 architecture_family: "qwen3"
 description: "Local review assistant: JSON findings over untrusted repository context, offline."
 
@@ -30,8 +31,8 @@ lr_scheduler: "cosine"
 gradient_checkpointing: true
 max_seq_len: 8192
 max_time_minutes: 110
-eval_dataset: "/home/ucab-spark1/devsecops-local/training/datasets/holdout-v3.jsonl"
-output_dir: "/home/ucab-spark1/models/devsecops-review-4b"
+eval_dataset: "training/datasets/holdout-v3.jsonl"
+output_dir: "training/output/devsecops-review-4b"
 
 # Prompt formatting and packaging
 response_template: "<|im_start|>assistant\n"

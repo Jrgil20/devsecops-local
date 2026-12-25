@@ -1,9 +1,10 @@
 // Diagnostic only: captures the exact review prompt and raw LLM output.
 // Run from anywhere with node; imports the built packages from the repo.
 import { readFile, readdir } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "/home/ucab-spark1/devsecops-local";
+const ROOT = resolve(process.env.DEVSECOPS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), "../.."));
 const { AuditChain, InjectionGuard, ReviewOrchestrator, SecretScanner } = await import(
   `${ROOT}/packages/core/dist/index.js`
 );

@@ -1,8 +1,9 @@
 // Pre-check: retriever Recall@k and ADR-bias examples (no training).
 import { readFile, readdir, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = "/home/ucab-spark1/devsecops-local";
+const ROOT = resolve(process.env.DEVSECOPS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), "../.."));
 const { ReviewOrchestrator, SecretScanner } = await import(`${ROOT}/packages/core/dist/index.js`);
 const { parseExpected } = await import(`${ROOT}/packages/evaluation/dist/index.js`);
 const { LlamaServerEmbeddingAdapter } = await import(
