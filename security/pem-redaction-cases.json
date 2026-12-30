@@ -1,0 +1,130 @@
+[
+  {
+    "name": "plain block",
+    "input": "-----BEGIN PRIVATE KEY-----\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\nSYNTHETIC/KEY/BODY/LINE/TWO/FaKe9876543210FaKe9876543210hgfedcba\nFAKEend=\n-----END PRIVATE KEY-----\nafter",
+    "expected": "[REDACTED:private_key]\n\n\n\n\nafter",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh",
+      "SYNTHETIC/KEY/BODY/LINE/TWO/FaKe9876543210FaKe9876543210hgfedcba",
+      "FAKEend="
+    ]
+  },
+  {
+    "name": "CRLF block",
+    "input": "-----BEGIN PRIVATE KEY-----\r\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\r\n-----END PRIVATE KEY-----\r\nafter",
+    "expected": "[REDACTED:private_key]\n\n\r\nafter",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh"
+    ]
+  },
+  {
+    "name": "added lines keep diff prefixes",
+    "input": "@@ -0,0 +1,5 @@\n+-----BEGIN PRIVATE KEY-----\n+SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\n+SYNTHETIC/KEY/BODY/LINE/TWO/FaKe9876543210FaKe9876543210hgfedcba\n+-----END PRIVATE KEY-----\n+const next = 1;",
+    "expected": "@@ -0,0 +1,5 @@\n+[REDACTED:private_key]\n+\n+\n+\n+const next = 1;",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh",
+      "SYNTHETIC/KEY/BODY/LINE/TWO/FaKe9876543210FaKe9876543210hgfedcba"
+    ]
+  },
+  {
+    "name": "rotated key in one hunk",
+    "input": " -----BEGIN PRIVATE KEY-----\n-SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\n+SYNTHETIC/KEY/BODY/LINE/TWO/FaKe9876543210FaKe9876543210hgfedcba\n -----END PRIVATE KEY-----\n done()",
+    "expected": " [REDACTED:private_key]\n-\n+\n \n done()",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh",
+      "SYNTHETIC/KEY/BODY/LINE/TWO/FaKe9876543210FaKe9876543210hgfedcba"
+    ]
+  },
+  {
+    "name": "legacy encrypted RSA headers",
+    "input": "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00FF\n\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\n-----END RSA PRIVATE KEY-----",
+    "expected": "[REDACTED:private_key]\n\n\n\n\n",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh"
+    ]
+  },
+  {
+    "name": "encrypted PKCS#8",
+    "input": "-----BEGIN ENCRYPTED PRIVATE KEY-----\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\n-----END ENCRYPTED PRIVATE KEY-----",
+    "expected": "[REDACTED:private_key]\n\n",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh"
+    ]
+  },
+  {
+    "name": "PGP block with checksum",
+    "input": "-----BEGIN PGP PRIVATE KEY BLOCK-----\nVersion: Example 1\n\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\nFAKEend=\n=AbCd\n-----END PGP PRIVATE KEY BLOCK-----",
+    "expected": "[REDACTED:private_key]\n\n\n\n\n\n",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh",
+      "FAKEend="
+    ]
+  },
+  {
+    "name": "escaped newlines in one string",
+    "input": "const k = \"-----BEGIN PRIVATE KEY-----\\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\\nFAKEend=\\n-----END PRIVATE KEY-----\\n\";",
+    "expected": "const k = \"[REDACTED:private_key]\\n\";",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh",
+      "FAKEend="
+    ]
+  },
+  {
+    "name": "JSON-escaped slashes",
+    "input": "\"-----BEGIN PRIVATE KEY-----\\nSYNTHETIC\\/KEY\\/BODY\\/LINE\\/ONE\\/FaKe0123456789FaKe0123456789abcdefgh\\n-----END PRIVATE KEY-----\"",
+    "expected": "\"[REDACTED:private_key]\"",
+    "secrets": [
+      "SYNTHETIC\\/KEY\\/BODY\\/LINE\\/ONE\\/FaKe0123456789FaKe0123456789abcdefgh"
+    ]
+  },
+  {
+    "name": "concatenated strings",
+    "input": "+const k = \"-----BEGIN PRIVATE KEY-----\\n\" +\n+  \"SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\\n\" +\n+  \"-----END PRIVATE KEY-----\";",
+    "expected": "+const k = \"[REDACTED:private_key]\n+\n+\";",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh"
+    ]
+  },
+  {
+    "name": "indented YAML",
+    "input": "key: |\n  -----BEGIN PRIVATE KEY-----\n  SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\n  -----END PRIVATE KEY-----\nname: demo",
+    "expected": "key: |\n  [REDACTED:private_key]\n \n \nname: demo",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh"
+    ]
+  },
+  {
+    "name": "truncated key stops at the next file",
+    "input": "+-----BEGIN PRIVATE KEY-----\n+SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\ndiff --git a/packages/core/Makefile b/packages/core/Makefile",
+    "expected": "+[REDACTED:private_key]\n+\ndiff --git a/packages/core/Makefile b/packages/core/Makefile",
+    "secrets": [
+      "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh"
+    ]
+  },
+  {
+    "name": "marker used in code",
+    "input": "if (pem.startsWith(\"-----BEGIN PRIVATE KEY-----\")) {\n  return parse(pem);\n}",
+    "expected": "if (pem.startsWith(\"[REDACTED:private_key]\")) {\n  return parse(pem);\n}",
+    "secrets": []
+  },
+  {
+    "name": "code between markers stays visible",
+    "input": "// -----BEGIN PRIVATE KEY-----\nexec(userInput);\n// -----END PRIVATE KEY-----",
+    "expected": "// [REDACTED:private_key]\nexec(userInput);\n// -----END PRIVATE KEY-----",
+    "secrets": []
+  },
+  {
+    "name": "public material is untouched",
+    "input": "-----BEGIN PUBLIC KEY-----\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\n-----END PUBLIC KEY-----",
+    "expected": "-----BEGIN PUBLIC KEY-----\nSYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789FaKe0123456789abcdefgh\n-----END PUBLIC KEY-----",
+    "secrets": []
+  },
+  {
+    "name": "leading plus belongs to the key outside a diff",
+    "input": "-----BEGIN PRIVATE KEY-----\n+SYNTHETIC/KEY/BODY/LINE\n-----END PRIVATE KEY-----",
+    "expected": "[REDACTED:private_key]\n\n",
+    "secrets": [
+      "+SYNTHETIC/KEY/BODY/LINE"
+    ]
+  }
+]

@@ -1034,6 +1034,57 @@ def shannon_entropy(value: str) -> float:
     return -sum((count / length) * math.log2(count / length) for count in counts.values())
 
 
+# Mirrors packages/core/src/security/pemBlock.ts; both implementations are
+# checked against security/pem-redaction-cases.json.
+PEM_MIN_BODY_TOKEN = 16
+PEM_MAX_SHORT_TOKENS = 2
+PEM_END = re.compile(r"-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----")
+PEM_DIFF_BOUNDARY = re.compile(r"diff --git |@@ |\+\+\+ |--- |index [0-9a-f]+\.\.")
+PEM_METADATA = re.compile(
+    r"(?:Proc-Type|DEK-Info|Version|Comment|Hash|Charset|MessageID): [^\r\n\\\"'`]*"
+)
+PEM_BODY_TOKEN = re.compile(r"(?:[A-Za-z0-9+/=]|\\/)+(?=\Z|[\s\\\"'`,;)]|-----)")
+PEM_SEPARATOR = re.compile(r"\\+[rnt]?|[\s\"'`,.+\-#*>|]")
+
+
+def private_key_end(text: str, start: int) -> int:
+    """Return the end of the key block whose BEGIN marker ends at ``start``."""
+    cursor = end = start
+    short_tokens = 0
+    while cursor < len(text):
+        marker = PEM_END.match(text, cursor)
+        if marker:
+            return marker.end()
+        if text[cursor - 1] == "\n" and PEM_DIFF_BOUNDARY.match(text, cursor):
+            return end
+        skipped = PEM_METADATA.match(text, cursor) or PEM_SEPARATOR.match(text, cursor)
+        if skipped:
+            cursor = skipped.end()
+            continue
+        token = PEM_BODY_TOKEN.match(text, cursor)
+        if token is None:
+            return end
+        cursor = token.end()
+        if len(token.group(0)) >= PEM_MIN_BODY_TOKEN:
+            end = cursor
+            short_tokens = 0
+        else:
+            short_tokens += 1
+            if short_tokens > PEM_MAX_SHORT_TOKENS:
+                return end
+    return end
+
+
+def redacted_lines(marker: str, text: str, start: int, end: int) -> str:
+    """Keep line breaks, and diff prefixes when the span is on a prefixed line."""
+    rest = text[start:end].split("\n")[1:]
+    line_start = text.rfind("\n", 0, start) + 1
+    prefixed = line_start < start and text[line_start] in " +-"
+    return "\n".join(
+        [marker, *(line[:1] if prefixed and line[:1] in " +-" else "" for line in rest)]
+    )
+
+
 class SecretRedactor:
     """Mirrors ``SecretScanner.redact`` for the named patterns and entropy."""
 
@@ -1058,7 +1109,10 @@ class SecretRedactor:
         for kind, regex in self.patterns:
             for match in regex.finditer(text):
                 if match.start() != match.end():
-                    matches.append((match.start(), match.end(), kind))
+                    end = match.end()
+                    if kind == "private_key":
+                        end = private_key_end(text, end)
+                    matches.append((match.start(), end, kind))
 
         matches.sort(key=lambda item: (item[0], -(item[1] - item[0])))
         resolved: list[tuple[int, int, str]] = []
@@ -1087,7 +1141,9 @@ class SecretRedactor:
         cursor = 0
         for start, end, kind in resolved:
             pieces.append(text[cursor:start])
-            pieces.append(self.redaction.format(type=kind))
+            pieces.append(
+                redacted_lines(self.redaction.format(type=kind), text, start, end)
+            )
             cursor = end
         pieces.append(text[cursor:])
         return "".join(pieces)

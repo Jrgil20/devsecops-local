@@ -399,6 +399,25 @@ describe("ReviewOrchestrator", () => {
     expect(retrieval.queries[0]?.text).not.toContain(GITHUB_PAT);
   });
 
+  it("keeps diff line numbers after redacting a multi-line private key", async () => {
+    const body = "SYNTHETIC/KEY/BODY/LINE/ONE/FaKe0123456789";
+    const diff = [
+      "@@ -0,0 +1,4 @@",
+      "+-----BEGIN PRIVATE KEY-----",
+      `+${body}`,
+      "+-----END PRIVATE KEY-----",
+      "+console.log(token);",
+    ].join("\n");
+    const { orchestrator, inference } = createHarness();
+
+    await orchestrator.review(makeCase(diff));
+
+    const prompt = inference.requests[0]?.user ?? "";
+    expect(prompt).not.toContain(body);
+    expect(prompt).toContain("L1 | +[REDACTED:private_key]");
+    expect(prompt).toContain("L4 | +console.log(token);");
+  });
+
   it("attaches RAG evidence for valid refs and ignores unknown ones", async () => {
     const response = JSON.stringify({
       findings: [
