@@ -17,6 +17,8 @@ Asistente de ingeniería de software y revisión de arquitectura que corre 100 %
 - [Runbook de la ventana del jueves](./docs/10-runbook-ventana-spark.md)
 - [Análisis del LoRA 4B frente a las expectativas del final](./docs/11-analisis-lora-final.md)
 - [Informe final y guion de demo](./docs/12-informe-final-y-guion-demo.md)
+- [Privacy Gate como alternativa al modo 100 % local](./docs/13-privacy-gate-como-alternativa.md) — opción documentada, no implementada
+- [Patrón Privacy & Secret Gate](./docs/14-patron-privacy-gate.md) — guía de diseño reutilizable
 - [Set dorado y política de scoring](./fixtures/prs/README.md)
 - [Arnés de evaluación](./evaluation/README.md)
 - [Decisiones del proyecto](./docs/decisions.md)
