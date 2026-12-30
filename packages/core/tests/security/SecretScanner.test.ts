@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -34,6 +35,17 @@ const scanner = new SecretScanner(config.patterns, {
   minLength: config.entropy.min_length,
   minEntropyBitsPerChar: config.entropy.min_entropy_bits_per_char,
 });
+
+interface PemCase {
+  readonly name: string;
+  readonly input: string;
+  readonly expected: string;
+  readonly secrets: readonly string[];
+}
+
+const pemCases = JSON.parse(
+  readFileSync(new URL("../../../../security/pem-redaction-cases.json", import.meta.url), "utf8"),
+) as readonly PemCase[];
 
 const SAMPLES: Readonly<Record<string, string>> = {
   aws_access_key: "AKIAIOSFODNN7EXAMPLE",
@@ -78,6 +90,37 @@ describe("SecretScanner", () => {
     expect(redacted).toContain(`[REDACTED:${type}]`);
     expect(redacted).not.toContain(secret);
   });
+
+  it.each(pemCases)("handles private keys: $name", ({ input, expected, secrets }) => {
+    const redacted = scanner.redact(input);
+
+    expect(redacted).toBe(expected);
+    expect(redacted.split("\n")).toHaveLength(input.split("\n").length);
+    for (const secret of secrets) {
+      expect(redacted).not.toContain(secret);
+    }
+  });
+
+  it("leaves no body line visible in random private keys", () => {
+    for (let round = 0; round < 200; round += 1) {
+      const body = randomBytes(1190).toString("base64").match(/.{1,64}/g) ?? [];
+      const pem = ["-----BEGIN PRIVATE KEY-----", ...body, "-----END PRIVATE KEY-----"];
+
+      expect(scanner.redact(pem.join("\n"))).toBe(
+        `[REDACTED:private_key]${"\n".repeat(pem.length - 1)}`,
+      );
+      expect(scanner.redact(pem.map((line) => `+${line}`).join("\n"))).toBe(
+        `+[REDACTED:private_key]${"\n+".repeat(pem.length - 1)}`,
+      );
+    }
+  });
+
+  it("scans long separator runs after a key marker in linear time", () => {
+    const marker = "-----BEGIN PRIVATE KEY-----";
+    const tail = "\\".repeat(200_000);
+
+    expect(scanner.redact(marker + tail)).toBe(`[REDACTED:private_key]${tail}`);
+  }, 2_000);
 
   it("redacts labeled AWS secret keys in assignment, YAML and JSON forms", () => {
     const value = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";

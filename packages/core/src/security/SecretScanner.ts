@@ -1,4 +1,5 @@
 import type { ISecretScanner, SecretMatch } from "../application/ports.js";
+import { PRIVATE_KEY_TYPE, privateKeyEnd, redactedLines } from "./pemBlock.js";
 
 export interface SecretPattern {
   readonly type: string;
@@ -49,10 +50,11 @@ export class SecretScanner implements ISecretScanner {
         if (match[0].length === 0) {
           pattern.regex.lastIndex += 1;
         } else {
+          const end = match.index + match[0].length;
           patternMatches.push({
             type: pattern.type,
             start: match.index,
-            end: match.index + match[0].length,
+            end: pattern.type === PRIVATE_KEY_TYPE ? privateKeyEnd(text, end) : end,
           });
         }
         match = pattern.regex.exec(text);
@@ -97,7 +99,12 @@ export class SecretScanner implements ISecretScanner {
 
     for (const match of matches) {
       redacted += text.slice(cursor, match.start);
-      redacted += `[REDACTED:${match.type}]`;
+      redacted += redactedLines(
+        `[REDACTED:${match.type}]`,
+        text,
+        match.start,
+        match.end,
+      );
       cursor = match.end;
     }
 

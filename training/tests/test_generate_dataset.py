@@ -190,6 +190,15 @@ class SecretRedactorTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.redactor = SecretRedactor(json.loads(DEFAULT_SECRETS.read_text()))
 
+    def test_private_key_cases_match_the_scanner(self) -> None:
+        cases = json.loads(
+            DEFAULT_SECRETS.with_name("pem-redaction-cases.json").read_text()
+        )
+
+        for case in cases:
+            with self.subTest(case["name"]):
+                self.assertEqual(self.redactor.redact(case["input"]), case["expected"])
+
     def test_preserves_repository_paths(self) -> None:
         header = (
             "diff --git a/packages/core/src/domain/ReviewPolicy.ts "
